@@ -69,71 +69,8 @@ const revealObserver = new IntersectionObserver(
   { threshold: 0.12 }
 );
 document.querySelectorAll(".reveal").forEach((el, i) => {
-  el.style.transitionDelay = `${(i % 4) * 80}ms`;
+  el.style.transitionDelay = `${(i % 3) * 40}ms`;
   revealObserver.observe(el);
 });
-
-/* ---------- Count-up stats ---------- */
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const countObserver = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      const el = e.target;
-      const target = parseFloat(el.dataset.count);
-      const decimals = parseInt(el.dataset.decimals || "0", 10);
-      const suffix = el.dataset.suffix || "";
-      const fmt = (v) => v.toFixed(decimals) + suffix;
-      if (reduceMotion) { el.textContent = fmt(target); return; }
-      const start = performance.now();
-      const dur = 1400;
-      const tick = (now) => {
-        const p = Math.min((now - start) / dur, 1);
-        el.textContent = fmt(target * (1 - Math.pow(1 - p, 3)));
-        if (p < 1) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-      countObserver.unobserve(el);
-    });
-  },
-  { threshold: 0.6 }
-);
-document.querySelectorAll("[data-count]").forEach((el) => countObserver.observe(el));
-
-/* ---------- Typing effect ---------- */
-const phrases = [
-  "agentic AI systems",
-  "RAG pipelines that cite evidence",
-  "MCP tool servers",
-  "multi-agent workflows",
-  "LLM evals with golden datasets",
-];
-const typed = document.getElementById("typed");
-if (!reduceMotion) {
-  let pi = 0, ci = phrases[0].length, deleting = true;
-  const loop = () => {
-    const word = phrases[pi];
-    ci += deleting ? -1 : 1;
-    typed.textContent = word.slice(0, ci);
-    let delay = deleting ? 35 : 70;
-    if (!deleting && ci === word.length) { deleting = true; delay = 1800; }
-    else if (deleting && ci === 0) { deleting = false; pi = (pi + 1) % phrases.length; delay = 300; }
-    setTimeout(loop, delay);
-  };
-  setTimeout(loop, 2200);
-}
-
-/* ---------- Cursor glow on project cards ---------- */
-document.querySelectorAll(".project-card").forEach((card) => {
-  card.addEventListener("mousemove", (e) => {
-    const r = card.getBoundingClientRect();
-    card.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    card.style.setProperty("--my", `${e.clientY - r.top}px`);
-  });
-});
-
-/* ---------- Seamless marquee (duplicate items) ---------- */
-const track = document.querySelector(".marquee-track");
-if (track) track.innerHTML += track.innerHTML;
 
 document.getElementById("year").textContent = new Date().getFullYear();
