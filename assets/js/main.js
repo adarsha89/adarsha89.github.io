@@ -5,9 +5,9 @@
    Leave a value as "" to show "Repo coming soon" instead.
    =========================================================== */
 const PROJECT_LINKS = {
-  "customer-support-agent": "",   // e.g. "https://github.com/adarsha89/ai-customer-support-agent"
-  "qa-knowledge-assistant": "",   // e.g. "https://github.com/adarsha89/ai-knowledge-assistant-qa"
-  "agentic-test-automation": "",  // e.g. "https://github.com/adarsha89/agentic-ai-test-automation"
+  "customer-support-agent": "https://github.com/adarsha89/ai-customer-support",   // e.g. "https://github.com/adarsha89/ai-customer-support-agent"
+  "qa-knowledge-assistant": "https://github.com/adarsha89/ai-knowledge-assistant",   // e.g. "https://github.com/adarsha89/ai-knowledge-assistant"
+  "agentic-test-automation": "https://github.com/adarsha89/agentic-test-automation",  // e.g. "https://github.com/adarsha89/agentic-ai-test-automation"
 };
 
 /* ---------- Wire up GitHub buttons ---------- */
