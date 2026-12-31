@@ -190,10 +190,13 @@
           <div class="card-glow"></div>
           <div class="project-top">
             <span class="project-tag">RAG + MCP</span>
-            <a class="gh-link" data-gh target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24"><use href="#i-gh"/></svg>
-              <span>View on GitHub</span>
-            </a>
+            <div class="project-links">
+              <a class="gh-link" data-gh target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><use href="#i-gh"/></svg>
+                <span>View on GitHub</span>
+              </a>
+              <a class="gh-link" href="ai-customer-support-architecture.html" target="_blank" rel="noopener">Architecture</a>
+            </div>
           </div>
           <h3>AI Customer Support Agent</h3>
           <p class="project-desc">
@@ -220,10 +223,13 @@
           <div class="card-glow"></div>
           <div class="project-top">
             <span class="project-tag">Hybrid RAG + MCP</span>
-            <a class="gh-link" data-gh target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24"><use href="#i-gh"/></svg>
-              <span>View on GitHub</span>
-            </a>
+            <div class="project-links">
+              <a class="gh-link" data-gh target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><use href="#i-gh"/></svg>
+                <span>View on GitHub</span>
+              </a>
+              <a class="gh-link" href="ai-knowledge-assistant-architecture.html" target="_blank" rel="noopener">Architecture</a>
+            </div>
           </div>
           <h3>AI Knowledge Assistant for QA</h3>
           <p class="project-desc">
@@ -249,10 +255,18 @@
           <div class="card-glow"></div>
           <div class="project-top">
             <span class="project-tag">Multi-Agent · LangGraph</span>
-            <a class="gh-link" data-gh target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24"><use href="#i-gh"/></svg>
-              <span>View on GitHub</span>
-            </a>
+            <div class="project-links">
+              <a class="gh-link" data-gh target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><use href="#i-gh"/></svg>
+                <span>View on GitHub</span>
+              </a>
+              <a class="gh-link" href="customer-app-architecture.html" title="Architecture of customer facing app" target="_blank" rel="noopener">App architecture</a>
+              <a class="gh-link" href="command-line-architecture.html" title="Architecture of command line app" target="_blank" rel="noopener">CLI architecture</a>
+              <a class="gh-link" href="COMMAND_LINE_APP_DEMO_URL" title="Demo video of command line app" target="_blank" rel="noopener">CLI demo</a>
+              <a class="gh-link" href="pytest_report_without_evals.html" title="Pytest test case report" target="_blank" rel="noopener">Pytest testcases</a>
+              <a class="gh-link" href="deepeval_report_final.html" title="DeepEval evaluation report" target="_blank" rel="noopener">Deepeval Test Report</a>
+              <a class="gh-link" href="redteam_report_final.html" title="DeepTeam red-teaming report" target="_blank" rel="noopener">DeepTeam Test Report</a>
+            </div>
           </div>
           <h3>Agentic AI Test Automation Engineer</h3>
           <p class="project-desc">
@@ -260,6 +274,7 @@
             TypeScript specs, runs them, classifies failures as product bugs or UI drift, and <strong>self-heals locators</strong>.
           </p>
           <ul class="project-points">
+            <li><strong>Works end to end even with open-weight models</strong> like <strong>gpt-oss:20b</strong> via Ollama; no frontier model required.</li>
             <li>Human approval gate on every consequential write (scripts, heals, Jira defects, commits); models hold no write tools.</li>
             <li>Optional RAG context from a Chroma knowledge base behind a pluggable retriever interface.</li>
             <li>Each run produces a report, prompt-version history and a Langfuse trace; GitHub Actions runs PR checks and nightly agentic DeepEval suites.</li>
@@ -270,7 +285,7 @@
             <div><b>Self-heal</b><span>locators</span></div>
           </div>
           <div class="tech">
-            <span>Python</span><span>LangGraph</span><span>Playwright (TS)</span><span>Chroma RAG</span><span>DeepEval</span><span>Langfuse</span><span>GitHub Actions</span>
+            <span>Python</span><span>LangGraph</span><span>Playwright (TS)</span><span>Ollama · gpt-oss:20b</span><span>Chroma RAG</span><span>DeepEval</span><span>Langfuse</span><span>GitHub Actions</span>
           </div>
         </article>
       </div>

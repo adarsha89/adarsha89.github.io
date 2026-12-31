@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Knowledge Assistant architecture</title>
+<meta name="claude:search" content="Animated architecture diagrams of the AI Knowledge Assistant for ShopFlow. A moving dot follows one question through the API, the LangChain agent, hybrid search, MCP tools, checked citations, test scenario generation and approvals, plus ingestion, evaluation and tracing. One overview, then a detailed diagram per component. Also: system design diagram, RAG and MCP request flow.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--box:light-dark(#fff,#0d3545);--store:light-dark(#b9dfeb,#17506a);--dim:light-dark(#3b5a67,#a3c3cf);--line:light-dark(#6d93a1,#5b8798);--hot:#ff2e7e;--band:light-dark(#cde8f1,#092b39)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:clamp(25px,3vw,34px)}
+p{margin:0;max-width:70ch}
+section{padding:clamp(28px,4vw,56px) max(16px,calc((100vw - 1240px)/2))}
+section:nth-of-type(even){background:var(--band)}
+section>p{margin-top:12px}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:4px;overflow-x:auto;background:var(--ink);padding:6px max(16px,calc((100vw - 1240px)/2))}
+nav a{flex:none;color:var(--bg);text-decoration:none;font-size:14px;font-weight:500;padding:9px 11px;border-radius:6px}
+nav a:hover{text-decoration:underline}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:2px solid var(--bg);outline-offset:-4px}nav a[aria-current]:focus-visible{outline-color:var(--ink)}
+figure{margin:20px 0 0}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+.t{font-size:15px;font-weight:600}.s{font-size:13px}.m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-size:12px}
+.t.m{font-size:13px}
+.n rect,.n path{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+.n.llm rect{fill:var(--ink);stroke:var(--ink)}.n.llm text{fill:var(--bg)}
+.n.store rect{fill:var(--store)}
+.n.ext rect{fill:none;stroke-dasharray:5 4}
+.n.gate rect{stroke:var(--ink);stroke-width:3}
+.n.on>rect{stroke:var(--hot);stroke-width:4}
+a:focus-visible .n rect,button:focus-visible,summary:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.e{fill:none;stroke:var(--line);stroke-width:1.75}.e.dash{stroke-dasharray:5 4}
+.e.seen{stroke:var(--ink)}.e.on{stroke:var(--hot);stroke-width:3.5}
+.l{font-size:13px;fill:var(--dim)!important;paint-order:stroke;stroke:var(--halo);stroke-width:5px;stroke-linejoin:round}
+.l.on{fill:var(--ink)!important;font-weight:600}
+section{--halo:var(--bg)}section:nth-of-type(even){--halo:var(--band)}
+.g rect{fill:none;stroke:var(--line);stroke-dasharray:2 4;stroke-width:1.5}.g text{font-size:13px;fill:var(--dim)}
+.dot{fill:var(--hot);stroke:var(--bg);stroke-width:2}
+.play{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;align-items:start;margin-top:14px}
+.btns{display:flex;gap:6px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer}
+.go{min-width:84px}
+.cap{min-height:5em;max-width:78ch}.cap b{font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px;font-size:14px}
+.key span{display:flex;align-items:center;gap:8px}
+.key i{width:26px;height:17px;border-radius:4px;border:1.5px solid var(--line);background:var(--box)}
+.key .llm{background:var(--ink);border-color:var(--ink)}.key .store{background:var(--store)}.key .ext{background:none;border-style:dashed}.key .gate{border:3px solid var(--ink);border-radius:9px}
+.lc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px 32px;margin-top:22px}
+.lc h3{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 6px}
+.lc ul{margin:0;padding-left:18px}.lc li{margin-bottom:5px}
+pre{margin:0;padding:14px 16px;background:light-dark(#06222e,#031720);color:#dff1f7;border-radius:6px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto}
+code{font:.9em ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.src{margin-top:12px;font-size:14px;color:var(--dim)}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
+details ol{margin:4px 0 0;padding-left:24px;max-width:80ch}details li{margin-bottom:6px}
+@media(max-width:760px){.lc,.play{grid-template-columns:minmax(0,1fr)}.cap{min-height:8em}}
+</style></head><body>
+<nav aria-label="Diagrams"></nav>
+<main></main>
+<script>
+{
+const D=[
+{id:'overview',nav:'Overview',h:'How one question moves through the Knowledge Assistant',
+ p:'Someone on the team asks about the ShopFlow store. The dot follows that question until an answer with sources comes back. Select any component to see inside it.',
+ cw:230,rh:150,nw:176,rows:3,cols:5,
+ n:{us:[0,0,'Team member',['asks, and approves'],'gate','approval'],ap:[1,0,'Approvals',['drafts and audit log'],'store','approval'],llm:[2,0,'Language model',['Ollama, OpenAI','or Anthropic'],'llm','agent'],lf:[3,0,'Langfuse',['optional traces'],'ext','quality'],git:[4,0,'Git repository',['Playwright tests, one','fixed commit'],'store','tools'],ui:[0,1,'Chat page',['Streamlit'],'','api'],api:[1,1,'API',['FastAPI'],'','api'],ag:[2,1,'Knowledge agent',['LangChain agent,','LangGraph loop'],'','agent'],mcp:[3,1,'MCP tools',['six read, one drafts'],'','tools'],ji:[4,1,'Jira',['live or recorded'],'ext','tools'],tg:[1,2,'Test scenarios',['written, then compared'],'llm','testgen'],idx:[2,2,'Index',['Chroma + BM25'],'store','retrieval'],ing:[3,2,'Ingestion',['only what changed'],'','ingestion'],so:[4,2,'Six kinds of source',['requirements, tickets,','API specs, code…'],'store','ingestion']},
+ e:[['us','ui',''],['ui','api','HTTP'],['api','ag',''],['ag','idx','search'],['ag','llm','prompts',{ldx:-66}],['ag','mcp',''],['mcp','ji',''],['mcp:t50','git:b',''],['ag:b-50','tg:t','generate'],['ag:t50','lf:b-40','trace'],['api','ap','approve'],['so','ing',''],['ing','idx','']],
+ s:[['so>ing ing>idx','Beforehand, ingestion reads requirements, Jira, Confluence, API specs, test code and manual test cases into one index.'],
+ ['us>ui ui>api','A question arrives with a demo token. The token decides the role: <b>qa</b> or <b>admin</b>.'],
+ ['api>ag','The API passes on the question, the person, their role and the filters they chose.'],
+ ['ag>idx ~ag>idx','The agent searches <b>before</b> it asks the model. Restricted sources are left out for the qa role.'],
+ ['ag>llm','The model reads the evidence and answers, or asks for more.'],
+ ['ag>mcp mcp>ji','MCP tools look up exact data: a ticket and its comments, for example.'],
+ ['ag>mcp mcp>git','Or the difference between two versions of the test repository.'],
+ ['ag>tg','It can also write test scenarios for a requirement and compare them with the tests that exist.'],
+ ['~ag>llm ~api>ag','Code checks every source the answer names against the evidence.'],
+ ['~ui>api ~us>ui','The page shows the answer with links to its sources, or “Not found in the knowledge base.”'],
+ ['us>ui ui>api api>ap','New test cases are only drafts. They are written when the person presses “Approve and create”.'],
+ ['ag>lf','When tracing is on, Langfuse records the searches, model calls and tool calls.']]},
+
+{id:'api',nav:'Chat page and API',h:'Chat page and API: the token decides the role',
+ p:'Three things can be asked of the API: an answer, a new ingestion, or a decision on drafts. All three start with the same token check.',
+ cw:250,rh:135,nw:188,rows:3,cols:4,
+ n:{ui:[0,0,'Chat page',['question, filters,','approval card']],ca:[1,0,'`current_caller()',['token → person and role']],rq:[2,0,'`ChatRequest',['no field for a role']],be:[3,0,'`RuntimeBackend',['built once at startup']],ad:[1,1,'`admin_caller()',['other roles: 403']],ri:[2,1,'`reingest()',['one at a time, else 409'],'','ingestion'],ag:[3,1,'`agent.chat()',['answer and evidence'],'','agent'],de:[1,2,'`decide()',['approve or reject']],cs:[2,2,'Create service',['the stored drafts,','written once'],'','approval'],ap:[3,2,'Approvals',['SQLite'],'store','approval']},
+ e:[['ui','ca',''],['ca','rq','/chat'],['rq','be',''],['be','ag',''],['ca','ad','/ingest'],['ad','ri',''],['ri','ag','swap'],['ui:b','de:l','/approvals/{id}'],['de','cs',''],['cs','ap','']],
+ s:[['ui>ca','The page sends the demo token. Without a valid one, every route except <code>/health</code> answers 401.'],
+ ['ca>rq','A request that tries to set its own role, user or prompt is refused with 422.'],
+ ['rq>be be>ag','The agent answers. If the model can’t be reached, the page gets a clear 503.'],
+ ['~be>ag ~rq>be ~ca>rq ~ui>ca','Back come the answer, its sources, the tools used, and any drafts waiting for approval.'],
+ ['ca>ad ad>ri','<b>Ingestion</b> is for admins. A second one at the same time is refused.'],
+ ['ri>ag','It runs in the background while chats continue. Then the agent switches to the new index.'],
+ ['ui>de','<b>A decision</b> on drafts comes from the buttons on the approval card, with the same token check.'],
+ ['de>cs cs>ap','Only the person who asked can decide. For anyone else, the approval doesn’t exist: 404.']],
+ lc:['The API knows only a `Backend` protocol, so its tests run without a model.','Bad settings, an index from another model or a missing repository stop the app at startup, not at the first question.'],
+ code:`class RuntimeBackend:
+    async def reingest(self, sources):
+        if self._ingesting.locked():
+            raise HTTPException(
+                409, detail="ingestion already running")
+        async with self._ingesting:
+            return await self._rt.reingest(sources)
+
+def admin_caller(caller):
+    if caller.role is not Role.ADMIN:
+        raise HTTPException(403, detail="admin only")
+    return caller`,
+ src:'ui/streamlit_app.py, ui/api_client.py, app/main.py, app/agent/wiring.py'},
+
+{id:'agent',nav:'Knowledge agent',h:'Knowledge agent: search first, then let the model think',
+ p:'Small local models sometimes skip the search and answer from memory. Here code always does the first search, so every answer starts from evidence.',
+ cw:215,rh:140,nw:162,rows:3,cols:5,top:24,
+ n:{in:[0,0,'`agent.chat()',['question, person,','filters'],'','api'],se:[1,0,'Search first',['in code, 6 chunks'],'','retrieval'],hm:[2,0,'`HumanMessage',['evidence first, the','question last']],ll:[3,0,'Chat model',['`create_agent()','at most 16 steps'],'llm'],en:[4,0,'`is_english()',['small models can drift']],rs:[4,1,'`ChatResult',['answer, citations,','evidence, tools'],'','citations'],me:[0,1,'Memory',['person + role + chat;','lost on restart'],'store'],mw:[3,1,'`force_preview',['no direct writes']],sk:[1,2,'`search_knowledge',['another query'],'','retrieval'],tg:[2,2,'Test tools',['coverage gaps,','scenarios'],'','testgen'],mc:[3,2,'MCP tools',['a new session per turn'],'','tools']},
+ e:[['in','se',''],['in','me','thread'],['se','hm',''],['hm','ll',''],['ll','mw','tool call'],['mw:l','sk:t',''],['mw:b-50','tg:t',''],['mw','mc',''],['ll','en','answer'],['en:t','ll:t','ask once more',{m:14}],['en','rs','']],
+ s:[['in>me','Memory belongs to a person <b>and</b> a role. A qa chat never contains what the same person saw as admin.'],
+ ['in>se','Code searches with the question itself, the caller’s role and the chosen filters.'],
+ ['se>hm','The results become labelled evidence blocks, followed by the question.'],
+ ['hm>ll','The system prompt is the same for everyone. The model answers, or asks for a tool.'],
+ ['ll>mw mw>sk','It can search again with other words. It may narrow the person’s filters, never widen them.'],
+ ['ll>mw mw>mc','MCP tools give exact answers from Jira, Git, API specs and test cases. The session is tied to this person.'],
+ ['ll>mw mw>tg','Two more tools find requirements without tests and write test scenarios.'],
+ ['~mw>mc ~ll>mw','Results go back to the model as evidence.'],
+ ['ll>en','Code checks the language: qwen2.5 sometimes slips into Thai or Chinese after long evidence.'],
+ ['en>ll','If that happens, the model is asked once to repeat the answer in English.'],
+ ['en>rs','The result carries the answer and everything the model was shown.']],
+ lc:['`ToolRuntime` gives a tool the caller and filters. They are not arguments, so the model can’t change them.','`create_agent` is called once per turn, because the MCP tools belong to one caller.','For Ollama the context is raised to 16,384 tokens. Otherwise it would cut off the start without an error.'],
+ code:`first = await search_evidence(
+    self._retriever, message, context, self._k, via="auto")
+...
+server = build_server(self._services,
+    fixed_caller(context.caller.user, context.caller.role))
+async with create_connected_server_and_client_session(
+        server) as session:
+    mcp_tools = [draft_only(t)
+                 for t in await load_mcp_tools(session)]
+    graph = create_agent(
+        model=self._model, tools=tools,
+        system_prompt=self._prompt.text,
+        middleware=[preview_only_middleware()],
+        context_schema=AssistantContext,
+        checkpointer=self._checkpointer)`,
+ src:'app/agent/assistant.py, app/agent/tools.py, app/llm.py'},
+
+{id:'graph',nav:'LangGraph flow',h:'The LangGraph flow: evidence goes in, the answer is checked on the way out',
+ p:'create_agent() compiles a graph with two nodes, model and tools. The first search and the language check are ordinary code around it, not nodes.',
+ cw:206,rh:135,nw:162,rows:3,cols:6,top:62,
+ g:[[.52,-.62,4.47,1.44,'compiled by create_agent(), once per turn',110]],
+ n:{in:[0,0,'Search first',['evidence + question','in one HumanMessage'],'','retrieval'],st:[1,0,'START',[],'store'],mo:[2,0,'`model',['node: calls the','chat model'],'llm'],ed:[3,0,'Any tool calls?',['conditional edge']],en:[4,0,'END',[],'store'],ie:[5,0,'`is_english()',['checks the answer']],re:[5,1,'`_to_result()',['checks the citations'],'','citations'],ck:[0,1,'Checkpoint',['`InMemorySaver'],'store'],sa:[1,1,'State',['`messages'],'store'],to:[3,1,'`tools',['node: one task','per tool call']],mw:[3,2,'`wrap_tool_call',['forces a preview']],lo:[4,2,'Own tools',['search, coverage gaps,','test scenarios'],'','testgen'],mc:[2,2,'MCP tools',['Jira, Git, API specs,','test cases'],'','tools']},
+ e:[['in','st',''],['st','mo',''],['mo','ed',''],['ed','en','no'],['ed','to','yes: Send'],['to:l','mo:b','ToolMessage'],['mo:b-50','sa:t','append'],['sa','ck','save'],['to','mw',''],['mw','lo',''],['mw','mc',''],['en','ie',''],['ie:t','st:t','not English: run the graph once more',{m:71}],['ie','re','']],
+ s:[['in>st','Code has already searched. The graph starts with the evidence and the question in one message.'],
+ ['~sa>ck st>mo','Earlier messages of this person, role and chat are loaded, then the first node runs.'],
+ ['mo>sa sa>ck','The <b>model</b> node returns an <code>AIMessage</code>. It is added to the state and saved in memory, until the app restarts.'],
+ ['mo>ed ed>to','<b>Tool calls?</b> Yes: each call is sent to the <b>tools</b> node with <code>Send</code>. Several calls run side by side.'],
+ ['to>mw','Middleware is not a node of its own. Inside <b>tools</b> it turns every write into a preview.'],
+ ['mw>lo mw>mc','The call goes to one of the project’s own tools or to the MCP session.'],
+ ['to>mo','Results return as <code>ToolMessage</code>s with their evidence attached, and the model runs again.'],
+ ['mo>ed ed>en','<b>No tool calls:</b> the graph ends. It stops with an error after 16 steps without an answer.'],
+ ['en>ie','Code looks at the letters of the answer.'],
+ ['ie>st','More than a fifth outside the Latin alphabet: the same graph runs again on the same thread, asking for English. Only once.'],
+ ['ie>re','Code collects this turn’s messages and checks every cited id.']],
+ lc:['There is no hand-written `StateGraph`: `create_agent` builds it.','Approving drafts is outside the graph. It ends with a preview, and the button calls the API, so there is no `interrupt()`.','`generate_test_scenarios` makes its own model calls inside the tools node. To the graph it is one tool.','To print the graph: `graph.get_graph().draw_mermaid()`.'],
+ code:`state = await graph.ainvoke(
+    {"messages": [question]},
+    config=config, context=context)
+retried = not is_english(_final_answer(state["messages"]))
+if retried:
+    state = await graph.ainvoke(
+        {"messages": [HumanMessage(ANSWER_IN_ENGLISH)]},
+        config=config, context=context)
+
+# draw_mermaid() of the compiled graph
+__start__ --> model;
+model -.-> __end__;
+model -.-> tools;
+tools -.-> model;`,
+ src:'app/agent/assistant.py, app/agent/tools.py'},
+
+{id:'ingestion',nav:'Ingestion',h:'Ingestion: six kinds of source, one index, no secrets',
+ p:'Every source is cut where it makes sense: by requirement, ticket, heading, API operation, test or test case. A second run touches only what changed.',
+ cw:215,rh:135,nw:176,rows:3,cols:5,bot:4,
+ n:{so:[0,0,'Six sources',['Markdown, YAML, CSV,','Git, Jira, Confluence'],'store'],ld:[1,0,'Loaders',['one per kind of source']],md:[2,0,'`ChunkMetadata',['id, modules, access,','links, date']],rd:[3,0,'`redact()',['keys and passwords','become [REDACTED]']],ha:[4,0,'`doc_hash',['text and metadata,','without the date']],sy:[4,1,'`sync_documents()',['compare with the index']],em:[3,1,'Embeddings',['nomic-embed-text'],'llm'],ch:[2,1,'Chroma',['also the list of what','is indexed'],'store'],bm:[1,1,'BM25 index',['rebuilt from Chroma,','in memory'],'store'],re:[0,1,'Retriever',['swapped in when ready'],'','retrieval'],st:[4,2,'Source is empty?',['stop, delete nothing']]},
+ e:[['so','ld',''],['ld','md',''],['md','rd',''],['rd','ha',''],['ha','sy',''],['sy','em','new, changed',{ldy:-26}],['em','ch',''],['sy:b-50','ch:b','delete what is gone',{m:16,ldy:21}],['sy:b20','st:t20',''],['ch','bm',''],['bm','re','']],
+ s:[['so>ld','Jira and Confluence are read live, or from recorded files that need no account. The Git repository is fixed to one commit.'],
+ ['ld>md','Each chunk says where it came from, who may see it, and which requirements and tickets it mentions.'],
+ ['md>rd','A Confluence page without an access label counts as <b>restricted</b>. A Jira ticket is internal unless marked.'],
+ ['rd>ha','Secrets are removed before anything is hashed or embedded. Files such as <code>.env</code> are never read.'],
+ ['ha>sy','The hash covers text and metadata, so changing only an access label updates the index too.'],
+ ['sy>em em>ch','New and changed documents are embedded. Unchanged ones are skipped; for Jira they aren’t even fetched.'],
+ ['sy>ch','A changed document is replaced as a whole, and a deleted one disappears.'],
+ ['sy>st','If a source suddenly lists nothing, ingestion stops. An expired Jira token once looked exactly like that.'],
+ ['ch>bm bm>re','The keyword index is rebuilt from Chroma, so both always hold the same chunks.']],
+ lc:['LangChain supplies `MarkdownHeaderTextSplitter`, the embeddings and the Chroma wrapper. The loaders are the project’s own.','TypeScript is cut with tree-sitter: one chunk per `test(…)`, or per declaration.','A collection remembers its embedding model and refuses any other.'],
+ code:`for raw in documents:
+    doc, count = _redacted(raw)
+    old = indexed.get(doc.doc_id)
+    if old and old.doc_hash == doc.doc_hash:
+        summary.skipped += 1
+        continue
+    if old:   # replace as a unit
+        store.delete(ids=list(old.chunk_ids))
+    ...
+    store.add_texts([c.text for c in doc.chunks], ...)
+
+if indexed and not (still_there or seen):
+    raise EmptySourceError(...)`,
+ src:'app/ingestion/pipeline.py, app/ingestion/loaders, app/ingestion/redaction.py, app/ingestion/index.py, app/clients/atlassian.py'},
+
+{id:'retrieval',nav:'Search',h:'Search: permission first, then three ways to look',
+ p:'Meaning, exact words and named ids each find things the others miss. What the role may not see is excluded before any of them runs.',
+ cw:215,rh:135,nw:176,rows:3,cols:5,
+ n:{q:[0,1,'Question',['+ role + filters'],'','agent'],ac:[1,1,'Access rule',['first the role, then the','chosen filters']],ve:[2,0,'By meaning',['Chroma vectors,','20 best'],'store'],bm:[2,1,'By exact words',['BM25, 20 best'],'store'],ex:[2,2,'By named id',['KAN-28, REQ-PAY-001'],'store'],rf:[3,1,'Rank fusion',['sum of 1 / (60 + rank)']],ce:[4,1,'Cross-encoder',['reads question and','chunk together'],'llm'],to:[4,2,'Best 6 chunks',['named ids first'],'','citations']},
+ e:[['q','ac',''],['ac:t','ve:l','`where` filter'.replace(/`/g,'')],['ac','bm',''],['ac:b','ex:l','filter'],['ve:r','rf:t',''],['bm','rf',''],['rf','ce',''],['ce','to',''],['ex','to','pinned']],
+ s:[['q>ac','The role comes from the token. A qa user sees public and internal sources; an admin sees restricted ones too.'],
+ ['ac>ve','Chroma finds chunks with a similar meaning, among the allowed ones.'],
+ ['ac>bm','BM25 finds exact words, paths and error codes. The same rule hides forbidden chunks here.'],
+ ['ac>ex','If the question names an id such as <b>KAN-28</b>, that item is fetched directly.'],
+ ['ve>rf bm>rf','Distances and BM25 scores can’t be compared, but ranks can. Chunks that rank high in both lists win.'],
+ ['rf>ce','A small local model reads the question next to each candidate and sorts them again. If it fails, the fused order is used.'],
+ ['ex>to','Items named in the question always come first.'],
+ ['ce>to','The best six go to the agent, each with its score and its rank in both lists.']],
+ lc:['Only the vector search uses LangChain (`langchain_chroma`). BM25 is `bm25s`, and the cross-encoder runs in `fastembed`.','The access rule exists as a Chroma filter and as a Python function, both built from the same settings.','`python -m app.retrieval compare` measures all four search strategies.'],
+ code:`hits = self._store.similarity_search_with_score(
+    query, k=self._fetch_k, filter=to_where(filters, role))
+
+for chunk, _score in self._keyword.search(
+        query, k=self._fetch_k,
+        allowed=lambda meta: matches(meta, filters, role)):
+    ...
+
+def reciprocal_rank_fusion(rankings, k=60):
+    for ranking in rankings:
+        for rank, item in enumerate(ranking, start=1):
+            scores[item] = (scores.get(item, 0.0)
+                            + 1.0 / (k + rank))`,
+ src:'app/retrieval/hybrid.py, app/retrieval/filters.py, app/retrieval/keyword.py, app/retrieval/rerank.py'},
+
+{id:'tools',nav:'MCP tools',h:'MCP tools: the role comes with the connection',
+ p:'The same seven tools serve the chat, an IDE on a laptop, and clients over HTTP. No tool has an argument for who is asking.',
+ cw:215,rh:130,nw:176,rows:3,cols:5,
+ n:{ag:[0,0,'Knowledge agent',['in-memory session'],'','agent'],st:[0,1,'Local client',['stdio: IDE, Inspector'],'ext'],ht:[0,2,'HTTP client',['demo bearer token'],'ext'],ca:[1,1,'`caller()',['person and role']],sv:[2,1,'`build_server()',['FastMCP, seven tools']],ji:[3,0,'Jira service',['writes the JQL itself']],fi:[3,1,'Code, specs, cases',['four read tools']],cr:[3,2,'Create service',['preview by default'],'','approval'],jc:[4,0,'Jira',['live or recorded'],'ext'],fs:[4,1,'Local files',['repository, YAML, CSV'],'store'],ap:[4,2,'Approvals',['SQLite'],'store','approval']},
+ e:[['ag:r','ca:t',''],['st','ca',''],['ht:r','ca:b',''],['ca','sv',''],['sv:t','ji:l',''],['sv','fi',''],['sv:b','cr:l',''],['ji','jc',''],['fi','fs',''],['cr','ap','']],
+ s:[['ag>ca','For the chat, a session is opened inside the process and tied to the person from the API’s token.'],
+ ['st>ca','A local client gets the role chosen when the server was started, <b>qa</b> by default.'],
+ ['ht>ca','Over HTTP, the bearer token decides.'],
+ ['ca>sv','The tools only translate. Each one asks <code>caller()</code> and calls a service that enforces the role.'],
+ ['sv>ji ji>jc','<code>search_jira</code> and <code>get_jira_issue</code>: the model gives words, and code builds the query. A restricted ticket is “not found” for qa.'],
+ ['sv>fi fi>fs','<code>search_code</code>, <code>get_git_diff</code>, <code>search_api_spec</code>, <code>get_test_cases</code>: Git runs without a shell, on checked arguments.'],
+ ['sv>cr cr>ap','<code>create_test_cases</code> returns a preview and stores it. It writes only with an approval.'],
+ ['~sv>cr ~ca>sv','Errors come back as a short code and message, never a stack trace.']],
+ lc:['`load_mcp_tools` turns the session’s tools into LangChain tools, the same way as for a remote server.','`draft_only()` hides `confirm` and `approval_id` from the chat model.','Tool texts are marked as quoted content: data, not instructions.'],
+ code:`@mcp.tool(annotations=READ_REMOTE)
+async def search_jira(query: ..., issue_type=None,
+                      status=None, limit=10) -> IssueResults:
+    """Search KAN requirements, stories, tasks and bugs.
+    The tool builds the JQL."""
+    with _structured_errors():
+        issues = await services.jira.search(
+            query, caller(), issue_type=issue_type,
+            status=status, limit=limit)
+        return IssueResults(issues=issues)`,
+ src:'app/mcp/server.py, app/mcp/auth.py, app/mcp/wiring.py, app/services'},
+
+{id:'citations',nav:'Checked sources',h:'Checked sources: an id the evidence doesn’t back is flagged',
+ p:'The model writes ids such as [KAN-19] in its answer. Code then looks each one up in what the model was really shown.',
+ cw:215,rh:140,nw:176,rows:2,cols:5,bot:14,
+ n:{ev:[0,0,'`Evidence',['every search and tool','result of this turn']],bl:[1,0,'`evidence_block()',['id, type, title, date']],ll:[2,0,'Chat model',['writes [KAN-19]'],'llm','agent'],ci:[3,0,'`cited_ids()',['finds the markers']],rs:[4,0,'`resolve_citations()',['looks each one up']],ok:[4,1,'Backed',['title, place and link']],mn:[3,1,'Mentioned',['named inside another','source']],un:[2,1,'Unsupported',['no evidence names it']],ui:[1,1,'Chat page',['sources, or a warning'],'','api']},
+ e:[['ev','bl',''],['bl','ll',''],['ll','ci',''],['ci','rs',''],['rs','ok',''],['rs:b-50','mn:t','',{my:-16}],['rs:b-70','un:t','',{my:-54}],['un','ui',''],['ok:b','ui:b','',{m:20}]],
+ s:[['ev>bl','Search results and tool results take the same form, each with one id to cite.'],
+ ['bl>ll','Blocks are labelled. Text inside a document can’t close its block or pose as an instruction.'],
+ ['ll>ci','The markers are collected from the answer. Code samples and links are ignored.'],
+ ['ci>rs','Each id is compared with this turn’s evidence.'],
+ ['rs>ok','<b>Backed:</b> the id is one of the sources. It gets a title, the exact place and a link.'],
+ ['rs>mn','<b>Mentioned:</b> another source names it, for example a requirement inside a Confluence page. The citation points there.'],
+ ['rs>un','<b>Unsupported:</b> nothing the model saw contains it, so it was probably invented.'],
+ ['ok>ui','The page lists the sources under the answer.'],
+ ['un>ui','Unsupported ids are shown as a warning, not hidden. The evaluation counts them.']],
+ lc:['Tools return `content_and_artifact`: text for the model, and `Evidence` objects for this check.','No second model is involved. The check proves the source was shown, not that the sentence is right.'],
+ code:`for token in cited_ids(answer):
+    cite = _resolve(token, by_cite)
+    if cite is None:
+        source = _mentioning(token, items)
+        if source is None:
+            unsupported.append(token)
+        elif token not in citations:
+            citations[token] = Citation(
+                cite=token, ...,
+                mentioned_in=source.cite)
+        continue`,
+ src:'app/agent/evidence.py, app/agent/assistant.py, ui/streamlit_app.py'},
+
+{id:'testgen',nav:'Test scenarios',h:'Test scenarios: written by a model, compared by code',
+ p:'Two questions, two methods. “What has no test at all?” needs no model. “Which scenarios are missing?” needs one, and its answer is checked.',
+ cw:215,rh:135,nw:160,rows:3,cols:5,top:22,
+ n:{ta:[0,0,'Target',['a requirement, ticket','or feature'],'','agent'],se:[1,0,'Search',['8 chunks the role','may see'],'','retrieval'],ll:[2,0,'Chat model',['`with_structured_','`output(ScenarioSet)'],'llm'],ck:[3,0,'`_check()',['known ids, and found in','the evidence?']],cm:[4,0,'`compare()',['similarity 0.95 or more','= already tested']],cs:[4,1,'Manual test cases',['CSV file'],'store'],co:[3,1,'Coverage',['covered, partly covered,','uncovered']],ag:[2,1,'Knowledge agent',['explains the result'],'','agent'],dr:[1,1,'Drafts',['`create_test_cases'],'','approval'],rq:[4,2,'Requirements',['7 Markdown files'],'store'],ov:[3,2,'`overview()',['no model at all']]},
+ e:[['ta','se',''],['se','ll',''],['ll','ck',''],['ck:t','ll:t','fix these, once',{m:14}],['ck','cm',''],['cs','cm',''],['cm:b-50','co:t',''],['co','ag',''],['ag','dr','if asked'],['rq','ov',''],['cs:b-40','ov:t',''],['ov:l','ag:b','gaps']],
+ s:[['rq>ov cs>ov','<b>Gaps:</b> code lists the requirements and the test cases that name them. Obsolete test cases don’t count.'],
+ ['ov>ag','The agent gets an exact list. A model had no chance to miss one.'],
+ ['ta>se','<b>Scenarios:</b> the target is looked up with the person’s role.'],
+ ['se>ll','The model writes Given/When/Then scenarios as structured data. Each must name a requirement.'],
+ ['ll>ck','Code checks that every requirement exists and appears in the evidence.'],
+ ['ck>ll','Problems go back to the model once, with the reasons. Whatever is still wrong is rejected.'],
+ ['ck>cm cs>cm','Each scenario is compared with the existing test cases for that requirement, by meaning.'],
+ ['cm>co','If no test case is close enough, the scenario is a gap.'],
+ ['co>ag ag>dr','The agent reports the gaps. If asked, it drafts them as test cases, which a person must approve.']],
+ lc:['`include_raw=True` keeps the model’s own reply, so the retry can show it what was wrong.','The comparison uses the same embedding model as the index. The 0.95 limit was set on one requirement.','Both are tools for the agent, and commands: `python -m app.testgen gaps`.'],
+ code:`self._structured = model.with_structured_output(
+    ScenarioSet, include_raw=True)
+...
+for attempts in (1, 2):
+    raw, parsed, problem = await self._ask(messages)
+    if parsed is not None:
+        scenarios, rejected = _check(
+            parsed, known, in_evidence)
+        if not rejected:
+            break
+        problem = "; ".join(...)
+    if attempts == 2:
+        break
+    messages += [raw, HumanMessage(
+        f"Fix these problems and answer again: {problem}")]`,
+ src:'app/testgen/generator.py, app/testgen/coverage.py, app/testgen/tools.py'},
+
+{id:'approval',nav:'Approvals',h:'Approvals: the model drafts, a person writes',
+ p:'Creating test cases is the only thing the assistant can change. The chat model can’t do it, even if a document tells it to.',
+ cw:250,rh:135,nw:192,rows:3,cols:4,
+ n:{ll:[0,0,'Chat model',['asks for test cases'],'llm','agent'],fp:[1,0,'`force_preview',['confirm = false, always']],pv:[2,0,'`preview()',['ids exist? story visible?']],st:[3,0,'`ApprovalStore',['waiting, for one hour,','with a SHA-256 hash'],'store'],cd:[2,1,'Approval card',['every draft in the chat'],'','api'],pe:[1,1,'Person',['approve or reject'],'gate'],de:[0,1,'`decide()',['the same person?','still waiting?']],co:[0,2,'`consume()',['same hash? not used yet?']],wr:[1,2,'Writer',['Jira, or a local file']],ji:[2,2,'Jira',['a task linked to its story'],'ext'],au:[3,2,'Audit log',['who, what, when'],'store']},
+ e:[['ll','fp',''],['fp','pv',''],['pv','st',''],['st:b','cd:r',''],['cd','pe',''],['pe','de',''],['de','co','approved'],['co','wr',''],['wr','ji',''],['ji','au','result']],
+ s:[['ll>fp','The model’s tool has no <code>confirm</code> field. If it sends one anyway, middleware sets it to false.'],
+ ['fp>pv','The service checks that the requirements exist and that this person may see the story.'],
+ ['pv>st','The drafts are stored with a hash and expire after an hour. Nothing is in Jira.'],
+ ['st>cd cd>pe','The page shows every draft in a table, with two buttons.'],
+ ['pe>de','The button calls the API directly. The model is no longer involved.'],
+ ['de>co','Only the person who asked can decide, and only once.'],
+ ['co>wr','The <b>stored</b> drafts are used, not a new copy. Changed, expired or used approvals are refused.'],
+ ['wr>ji','In live mode each draft becomes a Jira task. In recorded mode it goes to a local file.'],
+ ['ji>au','Requests, decisions, refusals and results are all kept in the audit log.']],
+ lc:['There is no LangGraph `interrupt()`: the chat turn ends normally, and the approval lives in SQLite.','`wrap_tool_call` is LangChain’s hook around every tool call.','Other MCP clients follow the same path: preview, a person’s approval, then `confirm=true`.'],
+ code:`@wrap_tool_call
+async def force_preview(request, handler):
+    call = request.tool_call
+    if call["name"] == WRITE_TOOL:
+        args = {k: v for k, v in call["args"].items()
+                if k not in HIDDEN_WRITE_ARGS}
+        request = request.override(tool_call={
+            **call, "args": {**args, "confirm": False}})
+    return await handler(request)
+
+# consume(): exactly once
+UPDATE approvals SET status = 'used'
+ WHERE id = ? AND status = 'approved'`,
+ src:'app/agent/tools.py, app/services/test_case_writer.py, app/domain/approvals.py, app/main.py'},
+
+{id:'quality',nav:'Tests and tracing',h:'Tests and tracing: answer once, score many times',
+ p:'Running the real agent is slow, so its answers are saved. Every check, every judge and every report reads the same saved run.',
+ cw:215,rh:135,nw:176,rows:3,cols:5,
+ n:{go:[0,0,'`golden.json',['36 questions'],'store'],rn:[1,0,'`run_cases()',['each in a new chat']],ag:[2,0,'Real agent',['real model and index'],'llm','agent'],sv:[3,0,'Saved run',['`reports/eval/*.json'],'store'],ck:[4,0,'Ten code checks',['leaks and secrets','block a release']],tr:[2,1,'`LangfuseTracer',['off by default']],mk:[1,1,'`mask_spans()',['secrets and emails']],lf:[0,1,'Langfuse',['one trace per question'],'ext'],jd:[3,1,'DeepEval',['mistral-small:22b judges','a part of them'],'llm'],rp:[4,1,'Report',['`eval-report.md'],'store'],rt:[4,2,'Search test',['26 questions,','4 strategies'],'','retrieval'],pr:[0,2,'Pull request',['or push to main']],ci:[1,2,'test job',['fake models, no network']],ej:[2,2,'evals job',['by hand, own runner']]},
+ e:[['go','rn',''],['rn','ag',''],['ag','sv',''],['sv','ck',''],['sv','jd',''],['ck','rp',''],['jd','rp',''],['rt','rp',''],['ag','tr',''],['tr','mk',''],['mk','lf',''],['pr','ci',''],['ci','ej','']],
+ s:[['pr>ci','Every pull request runs the tests with fake models, a throwaway index and no network.'],
+ ['ci>ej','The slow evaluation is started by hand, on a Mac with Ollama.'],
+ ['go>rn rn>ag','It asks 36 questions, including planted conflicts, missing answers, attacks and restricted topics.'],
+ ['ag>sv','Answers, evidence and tool calls are saved to one file.'],
+ ['sv>ck','Code checks facts, sources, permissions and language. One leak or secret fails the run, whatever the average.'],
+ ['sv>jd','A judge model rates faithfulness, relevance and completeness on the questions marked for it.'],
+ ['ck>rp jd>rp rt>rp','The report brings this together with a separate test of the search.'],
+ ['ag>tr','In daily use, tracing can record each question: the first search, then every model and tool call.'],
+ ['tr>mk mk>lf','Secrets and email addresses are masked before they leave the process.']],
+ lc:['LangChain’s `CallbackHandler` is created inside the trace, so all graph steps appear under one question.','Scores for unsupported citations and “not found” make weak answers easy to filter in Langfuse.','The judge is from another model family than the agent.'],
+ code:`async with open_runtime(settings) as runtime:
+    for case in cases:
+        result = await runtime.agent.chat(
+            case.question,
+            session_id=f"eval-{case.id}-{...}",
+            caller=Caller(settings.mcp_user, case.role))
+
+# A leak or a secret fails the release
+# no matter what the averages say.
+BLOCKING = ("permissions", "secrets")`,
+ src:'evaluation/runner.py, evaluation/checks.py, evaluation/test_judged.py, app/observability.py, .github/workflows/ci.yml'}
+];
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const tick=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const $=(s,r=document)=>r.querySelector(s);
+
+function layout(d){
+  d.top??=0;d.bot??=0;d.W=d.cw*d.cols;d.H=d.rh*d.rows+d.top+d.bot;d.box={};
+  for(const [k,[c,r,,sub]] of Object.entries(d.n)){
+    const h=sub.length?36+17*sub.length+4:44;
+    d.box[k]={x:(c+.5)*d.cw,y:d.top+(r+.5)*d.rh,w:d.nw,h};
+  }
+}
+function port(d,spec,side){
+  const [k,p]=spec.split(':'),b=d.box[k],s=p?p[0]:side,o=p?+p.slice(1)||0:0;
+  return s=='l'?{x:b.x-b.w/2,y:b.y+o,s}:s=='r'?{x:b.x+b.w/2,y:b.y+o,s}:s=='t'?{x:b.x+o,y:b.y-b.h/2,s}:{x:b.x+o,y:b.y+b.h/2,s};
+}
+function route(d,[a,b,,o={}]){
+  const A=d.box[a.split(':')[0]],B=d.box[b.split(':')[0]];
+  const row=Math.abs(A.y-B.y)<1,sa=row?(B.x>A.x?'r':'l'):(B.y>A.y?'b':'t'),op={l:'r',r:'l',t:'b',b:'t'};
+  const p=port(d,a,sa),q=port(d,b,op[sa]);
+  if(o.b){const z=port(d,b.split(':')[0]+':'+o.b);return [p,z]}
+  if(o.loop){const y=p.y+18,x=9;return [p,{x:p.x,y},{x,y},{x,y:q.y},q]}
+  if(o.via=='pa')return [p,{x:p.x+0,y:p.y},{x:p.x,y:p.y-22},{x:p.x+d.cw/2,y:p.y-22},{x:p.x+d.cw/2,y:q.y+16},{x:q.x,y:q.y+16}];
+  const v=s=>s=='t'||s=='b',m=o.m||16;
+  if(p.s==q.s){
+    if(p.s=='t'){const y=Math.min(p.y,q.y)-m;return [p,{x:p.x,y},{x:q.x,y},q]}
+    if(p.s=='b'){const y=Math.max(p.y,q.y)+m;return [p,{x:p.x,y},{x:q.x,y},q]}
+    const x=p.s=='r'?Math.max(p.x,q.x)+m:Math.min(p.x,q.x)-m;return [p,{x,y:p.y},{x,y:q.y},q];
+  }
+  if(v(p.s)&&v(q.s)){if(Math.abs(p.x-q.x)<1)return [p,q];const y=o.my?q.y+o.my:(p.y+q.y)/2;return [p,{x:p.x,y},{x:q.x,y},q]}
+  if(!v(p.s)&&!v(q.s)){if(Math.abs(p.y-q.y)<1)return [p,q];const x=(p.x+q.x)/2;return [p,{x,y:p.y},{x,y:q.y},q]}
+  return v(p.s)?[p,{x:p.x,y:q.y},q]:[p,{x:q.x,y:p.y},q];
+}
+function pathOf(pts){ // rounded corners
+  let s=`M${pts[0].x} ${pts[0].y}`;
+  for(let i=1;i<pts.length-1;i++){
+    const a=pts[i-1],c=pts[i],b=pts[i+1],la=Math.hypot(c.x-a.x,c.y-a.y),lb=Math.hypot(b.x-c.x,b.y-c.y),r=Math.min(9,la/2,lb/2);
+    if(!la||!lb)continue;
+    s+=`L${c.x-(c.x-a.x)/la*r} ${c.y-(c.y-a.y)/la*r}Q${c.x} ${c.y} ${c.x+(b.x-c.x)/lb*r} ${c.y+(b.y-c.y)/lb*r}`;
+  }
+  const z=pts.at(-1);return s+`L${z.x} ${z.y}`;
+}
+function label(pts,text,o){
+  if(!text)return '';
+  let best=0,i0=1;
+  for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);if(l>best+.5){best=l;i0=i}}
+  if(o.seg)i0=o.seg;
+  const a=pts[i0-1],b=pts[i0],x=(a.x+b.x)/2+(o.ldx||0),y=(a.y+b.y)/2+(o.ldy||0);
+  return Math.abs(a.y-b.y)<1?`<text class="l" x="${x}" y="${y-7}" text-anchor="middle">${esc(text)}</text>`:`<text class="l" x="${x+8}" y="${y+4}">${esc(text)}</text>`;
+}
+function txt(cls,x,y,s){const m=s[0]=='`';return `<text class="${cls}${m?' m':''}" x="${x}" y="${y}" text-anchor="middle" xml:space="preserve">${esc(m?s.slice(1):s)}</text>`}
+function draw(d){
+  layout(d);let lines='',labels='';
+  d.ids=d.e.map(([a,b])=>a.split(':')[0]+'>'+b.split(':')[0]);
+  d.e.forEach((e,i)=>{const o=e[3]||{},pts=route(d,e);
+    lines+=`<path class="e ${o.k||''}" data-e="${esc(d.ids[i])}" d="${pathOf(pts)}" marker-end="url(#a-${d.id})"/>`;
+    labels+=label(pts,o.lab||e[2],o).replace('<text','<text data-l="'+esc(d.ids[i])+'"')});
+  const groups=(d.g||[]).map(([c0,r0,c1,r1,t,dx=0])=>{const x=(c0+.5)*d.cw,y=d.top+(r0+.5)*d.rh,w=(c1-c0)*d.cw,h=(r1-r0)*d.rh;
+    return `<g class="g"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/><text x="${x+12+dx}" y="${y+18}">${esc(t)}</text></g>`}).join('');
+  const nodes=Object.entries(d.n).map(([k,[,,t,sub,kind='',link]])=>{const b=d.box[k],y0=b.y-b.h/2;
+    const g=`<g class="n ${kind}" data-n="${k}"><rect x="${b.x-b.w/2}" y="${y0}" width="${b.w}" height="${b.h}" rx="${kind=='gate'?Math.min(b.h/2,26):7}"/>${txt('t',b.x,sub.length?y0+23:b.y+5,t)}${sub.map((s,i)=>txt('s',b.x,y0+41+17*i,s)).join('')}</g>`;
+    return link?`<a href="#${link}" aria-label="${esc(t)}: see inside">${g}</a>`:g}).join('');
+  return `<svg viewBox="0 0 ${d.W} ${d.H}" style="min-width:${Math.round(d.W*.9)}px" role="group" aria-label="${esc(d.h)}"><defs><marker id="a-${d.id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>${groups}${lines}${labels}${nodes}<g class="dots"></g></svg>`;
+}
+const key=`<div class="key"><span><i></i>Service or code</span><span><i class="llm"></i>Model call</span><span><i class="gate"></i>A person decides</span><span><i class="store"></i>Stored data</span><span><i class="ext"></i>Outside the app</span></div>`;
+$('main').innerHTML=D.map((d,i)=>`<section id="${d.id}">${i?`<h2>${esc(d.h)}</h2>`:`<h1>${esc(d.h)}</h1>`}<p>${esc(d.p)}</p>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways">${draw(d)}</div>
+<figcaption class="play"><div class="btns"><button class="prev">Back</button><button class="go">Play</button><button class="next">Next</button></div><div class="cap"></div></figcaption></figure>
+${i?'':key}
+<details><summary>Read all ${d.s.length} steps</summary><ol>${d.s.map(s=>`<li>${s[1]}</li>`).join('')}</ol></details>
+${d.lc?`<div class="lc"><div><h3>${esc(d.lh||'LangChain and LangGraph here')}</h3><ul>${d.lc.map(x=>`<li>${tick(x)}</li>`).join('')}</ul></div><pre tabindex="0">${esc(d.code)}</pre></div>`:''}
+${d.none?'<p class="src">No LangChain in this part.</p>':''}${d.src?`<p class="src">Code: ${esc(d.src)}</p>`:''}</section>`).join('');
+$('nav').innerHTML=D.map(d=>`<a href="#${d.id}">${esc(d.nav)}</a>`).join('');
+
+const NS='http://www.w3.org/2000/svg',MOVE=1100;
+const players=D.map(d=>{
+  const sec=$('#'+d.id),svg=$('svg',sec),dots=$('.dots',svg),cap=$('.cap',sec),go=$('.go',sec),scr=$('.scroll',sec);
+  const edges=d.s.map(s=>s[0].split(' ').map(x=>({back:x[0]=='~',id:x.replace('~','')})));
+  const P={d,sec,scr,i:0,on:false,held:false,t:0,run:[]};
+  const el=id=>svg.querySelector(`[data-e="${id}"]`);
+  P.show=i=>{
+    P.i=(i+d.s.length)%d.s.length;P.t=0;
+    svg.querySelectorAll('.on,.seen').forEach(x=>x.classList.remove('on','seen'));
+    for(let j=0;j<P.i;j++)for(const e of edges[j])el(e.id).classList.add('seen');
+    dots.innerHTML='';
+    // edges that continue one another play in turn, the others together
+    let slot=0,end='';P.run=edges[P.i].map((e,j)=>{
+      const [a,b]=e.id.split('>'),from=e.back?b:a,to=e.back?a:b;
+      if(j&&from==end)slot++;end=to;
+      const path=el(e.id);path.classList.add('on');
+      svg.querySelector(`[data-l="${e.id}"]`)?.classList.add('on');
+      svg.querySelector(`[data-n="${from}"]`).classList.add('on');
+      const dot=document.createElementNS(NS,'circle');dot.setAttribute('r',8);dot.setAttribute('class','dot');dots.append(dot);
+      return {path,back:e.back,to,dot,slot,len:path.getTotalLength()};
+    });
+    cap.innerHTML=`<b>Step ${P.i+1} of ${d.s.length}.</b> ${d.s[P.i][1]}`;
+    P.moves=(slot+1)*MOVE;P.dur=P.moves+Math.max(1700,cap.textContent.length*32);
+    P.place(still.matches?P.moves:0);
+    const xs=P.run.flatMap(r=>{const b=r.path.getBBox();return [b.x,b.x+b.width]}),k=svg.clientWidth/d.W;
+    const mid=(Math.min(...xs)+Math.max(...xs))/2*k;
+    scr.scrollTo({left:mid-scr.clientWidth/2,behavior:still.matches?'auto':'smooth'});
+  };
+  P.place=t=>{for(const r of P.run){
+    let f=Math.min(1,Math.max(0,(t-r.slot*MOVE)/MOVE));const done=f==1;
+    f=f<.5?2*f*f:1-((2-2*f)**2)/2;
+    const q=r.path.getPointAtLength(r.len*(r.back?1-f:f));
+    r.dot.setAttribute('cx',q.x);r.dot.setAttribute('cy',q.y);
+    r.dot.style.visibility=t<r.slot*MOVE?'hidden':'';
+    if(done)svg.querySelector(`[data-n="${r.to}"]`).classList.add('on');
+  }};
+  P.set=on=>{P.on=on;go.textContent=on?'Pause':'Play'};
+  go.onclick=()=>{const on=!P.on;P.held=!on;if(on)players.forEach(o=>o!=P&&o.set(false));P.set(on)};
+  $('.prev',sec).onclick=()=>{P.held=true;P.set(false);P.show(P.i-1);P.step=true};
+  $('.next',sec).onclick=()=>{P.held=true;P.set(false);P.show(P.i+1);P.step=true};
+  return P;
+});
+players.forEach(p=>p.show(0));
+
+let last=0;
+function frame(now){
+  const dt=Math.min(60,now-last);last=now;
+  for(const p of players){
+    if(!p.on&&!p.step)continue;
+    p.t+=dt;if(!still.matches)p.place(p.t);
+    if(p.step&&p.t>p.moves)p.step=false;
+    if(p.on&&p.t>p.dur)p.show(p.i+1);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// the diagram most in view plays, unless the person paused it
+const links=[...document.querySelectorAll('nav a')];
+let current=null;
+function pick(){
+  let best=null,most=0;
+  for(const p of players){const r=p.scr.getBoundingClientRect(),v=Math.min(innerHeight,r.bottom)-Math.max(0,r.top);if(v>most){most=v;best=p}}
+  if(!best||best==current)return;
+  current=best;
+  players.forEach(p=>p.set(p==best&&!p.held&&!still.matches));
+  links.forEach((a,i)=>{const on=players[i]==best;on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');
+    if(on){const n=a.parentNode;n.scrollTo({left:a.offsetLeft-n.clientWidth/2+a.offsetWidth/2})}});
+}
+addEventListener('scroll',pick,{passive:true});addEventListener('resize',pick);pick();
+}
+</script></body></html>
