@@ -233,6 +233,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
   font-family: var(--mono); font-size: .72rem; color: var(--accent-3);
   padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(34,211,238,.3);
 }
+.project-links { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .gh-link {
   display: inline-flex; align-items: center; gap: 7px;
   font-size: .8rem; font-weight: 600;

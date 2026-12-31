@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic QA architecture</title>
+<meta name="claude:search" content="Animated architecture diagrams of the hosted Agentic QA app. A moving dot follows one request from the browser through the API, queue, worker, LangGraph workflow, model and isolated runner. One overview diagram, then a detailed diagram per component with its LangChain and LangGraph calls. Play, pause or step through each. Also: system design diagram, request flow.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--box:light-dark(#fff,#0d3545);--store:light-dark(#b9dfeb,#17506a);--dim:light-dark(#3b5a67,#a3c3cf);--line:light-dark(#6d93a1,#5b8798);--hot:#ff2e7e;--band:light-dark(#cde8f1,#092b39)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:clamp(25px,3vw,34px)}
+p{margin:0;max-width:70ch}
+section{padding:clamp(28px,4vw,56px) max(16px,calc((100vw - 1240px)/2))}
+section:nth-of-type(even){background:var(--band)}
+section>p{margin-top:12px}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:4px;overflow-x:auto;background:var(--ink);padding:6px max(16px,calc((100vw - 1240px)/2))}
+nav a{flex:none;color:var(--bg);text-decoration:none;font-size:14px;font-weight:500;padding:9px 11px;border-radius:6px}
+nav a:hover{text-decoration:underline}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:2px solid var(--bg);outline-offset:-4px}nav a[aria-current]:focus-visible{outline-color:var(--ink)}
+figure{margin:20px 0 0}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+.t{font-size:15px;font-weight:600}.s{font-size:13px}.m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-size:12px}
+.t.m{font-size:13px}
+.n rect,.n path{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+.n.llm rect{fill:var(--ink);stroke:var(--ink)}.n.llm text{fill:var(--bg)}
+.n.store rect{fill:var(--store)}
+.n.ext rect{fill:none;stroke-dasharray:5 4}
+.n.gate rect{stroke:var(--ink);stroke-width:3}
+.n.on>rect{stroke:var(--hot);stroke-width:4}
+a:focus-visible .n rect,button:focus-visible,summary:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.e{fill:none;stroke:var(--line);stroke-width:1.75}.e.dash{stroke-dasharray:5 4}
+.e.seen{stroke:var(--ink)}.e.on{stroke:var(--hot);stroke-width:3.5}
+.l{font-size:13px;fill:var(--dim)!important;paint-order:stroke;stroke:var(--halo);stroke-width:5px;stroke-linejoin:round}
+.l.on{fill:var(--ink)!important;font-weight:600}
+section{--halo:var(--bg)}section:nth-of-type(even){--halo:var(--band)}
+.g rect{fill:none;stroke:var(--line);stroke-dasharray:2 4;stroke-width:1.5}.g text{font-size:13px;fill:var(--dim)}
+.dot{fill:var(--hot);stroke:var(--bg);stroke-width:2}
+.play{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;align-items:start;margin-top:14px}
+.btns{display:flex;gap:6px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer}
+.go{min-width:84px}
+.cap{min-height:5em;max-width:78ch}.cap b{font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px;font-size:14px}
+.key span{display:flex;align-items:center;gap:8px}
+.key i{width:26px;height:17px;border-radius:4px;border:1.5px solid var(--line);background:var(--box)}
+.key .llm{background:var(--ink);border-color:var(--ink)}.key .store{background:var(--store)}.key .ext{background:none;border-style:dashed}.key .gate{border:3px solid var(--ink);border-radius:9px}
+.lc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px 32px;margin-top:22px}
+.lc h3{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 6px}
+.lc ul{margin:0;padding-left:18px}.lc li{margin-bottom:5px}
+pre{margin:0;padding:14px 16px;background:light-dark(#06222e,#031720);color:#dff1f7;border-radius:6px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto}
+code{font:.9em ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.src{margin-top:12px;font-size:14px;color:var(--dim)}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
+details ol{margin:4px 0 0;padding-left:24px;max-width:80ch}details li{margin-bottom:6px}
+@media(max-width:760px){.lc,.play{grid-template-columns:minmax(0,1fr)}.cap{min-height:8em}}
+</style></head><body>
+<nav aria-label="Diagrams"></nav>
+<main></main>
+<script>
+{
+const D=[
+{id:'overview',nav:'Overview',h:'How one request moves through Agentic QA',
+ p:'A person asks for tests of a user story. The dot follows that request until the results come back. Select any component to see inside it.',
+ cw:230,rh:150,nw:164,rows:3,cols:5,
+ n:{kc:[0,0,'Keycloak',['sign-in (OIDC)'],'store','web'],web:[0,1,'Web app',['React, behind nginx'],'','web'],api:[1,1,'API',['FastAPI'],'','api'],pg:[2,0,'Postgres',['runs, events,','saved workflow state'],'store','approval'],q:[2,1,'Queue',['SQS: “look at run X”'],'store','worker'],s3:[2,2,'File store',['S3: uploads, results'],'store','web'],wk:[3,1,'Worker',['LangGraph workflow,','LangChain agents'],'','workflow'],sys:[3,0,'Your tools',['Jira, Confluence,','GitHub'],'ext','repo'],kb:[4,0,'Knowledge',['Chroma'],'store','knowledge'],llm:[4,1,'Language model',['Ollama, Anthropic','or OpenAI'],'llm','plan'],run:[3,2,'Launcher + runner',['one container per job'],'','runner'],site:[4,2,'App under test',['your test site'],'ext','runner']},
+ e:[['web','kc','sign in'],['kc:r','api:t-45',''],['web','api','HTTPS'],['api:t30','pg:l','save run'],['api','q','send'],['q','wk','receive'],['pg:b40','wk:t-50','state',{ldx:-14}],['web:b','s3:l','files go straight here'],['wk:b-45','s3:t','results'],['wk:t20','sys:b20','read, file',{ldx:-74,ldy:-8}],['wk:t62','kb:b','search'],['wk','llm','prompts'],['wk:b20','run:b20','',{b:'t20',lab:'jobs'}],['run','site','proxy']],
+ s:[['web>kc','The person signs in with Keycloak. The browser gets a short-lived token; the app never sees a password.'],
+ ['web>s3','Story files go from the browser straight to the file store, through a link that lasts five minutes.'],
+ ['web>api','“Start run” sends the story, or a Jira key, to the API with the token.'],
+ ['api>pg','The API checks the token, role, connections and token budget, then saves the run as <b>queued</b>, with a frozen copy of the settings.'],
+ ['api>q','Only after the save is committed does it send a message. The message holds two ids and nothing else.'],
+ ['q>wk','A worker receives the message and takes a 90-second lease on the run, which it keeps renewing.'],
+ ['wk>sys','It reads the story from Jira and Confluence if the person asked for that, and builds the LangGraph workflow for this run.'],
+ ['wk>llm','The requirement and test design agents turn the story into acceptance criteria, then a test plan.'],
+ ['wk>kb','Test design and test writing also search the workspace’s knowledge base for background.'],
+ ['wk>run run>site','The agent explores the real app through a browser that runs in an isolated container. Its only way out is a proxy.'],
+ ['~pg>wk','“Review the tests”: the workflow saves its state and <b>stops</b>. The worker lets go of the run and emails the reviewers. It can wait for days.'],
+ ['web>api api>pg api>q','The reviewer approves. The answer is saved and a second message is sent, for any worker.'],
+ ['q>wk pg>wk','A worker loads the saved state and continues from exactly that point.'],
+ ['wk>run run>site','The approved tests run in a fresh container. If some fail, agents diagnose them and can propose a repair, again behind an approval.'],
+ ['wk>sys','With approval, it files bugs in Jira and marks the pull request on GitHub ready for review.'],
+ ['wk>s3 ~pg>wk','Reports and tests go to the file store, and the run is marked <b>done</b>.'],
+ ['~api>pg ~web>api','All along, the run page received live events from the API. Now it shows the results.']]},
+
+{id:'web',nav:'Web app',h:'Web app: sign-in, uploads and live progress',
+ p:'nginx serves the React app and forwards /api. Files never pass through the API, and progress arrives as a stream of server-sent events.',
+ cw:250,rh:135,nw:176,rows:3,cols:4,
+ n:{b:[0,1,'React app',['TanStack Query,','oidc-client-ts']],kc:[1,0,'Keycloak',['code + PKCE,','no client secret'],'store'],ng:[1,1,'nginx',['static files, CSP,','proxy for /api']],s3:[1,2,'File store (S3)',['LocalStack on a laptop'],'store'],api:[2,1,'API',['uvicorn, FastAPI']],pg:[3,1,'Postgres',['runs, run_events'],'store']},
+ e:[['b:t','kc:l','redirect'],['b','ng','/api'],['ng','api','proxy'],['api','pg','read'],['b:b','s3:l','presigned POST'],['api:t','kc:r','public keys'],['api:b','s3:r','check size']],
+ s:[['b>ng ng>api','Before anyone signs in, the page asks <code>/api/config</code> for the login address and client id.'],
+ ['b>kc','“Sign in” redirects to Keycloak (authorization code + PKCE). Tokens stay in this tab’s <code>sessionStorage</code>.'],
+ ['b>ng ng>api','For a story file, the app asks the API for an upload link.'],
+ ['b>s3','The browser posts the file straight to S3. The link lasts five minutes.'],
+ ['b>ng ng>api api>s3','The app says “done”, and the API checks the file arrived and is not too large. It never opens it.'],
+ ['b>ng ng>api','“Start run” posts the request with <code>Authorization: Bearer …</code>.'],
+ ['api>kc','The API verifies the token’s signature with Keycloak’s public keys, which it keeps in memory.'],
+ ['b>ng ng>api api>pg','The run page opens <code>/runs/{id}/events</code>. The API looks for new rows in <code>run_events</code> every second.'],
+ ['~api>pg ~ng>api ~b>ng','Each finished workflow step arrives as an event. If the stream drops, the page reconnects after the last event it saw; it also reloads the run every 20 seconds.']],
+ src:'web/src/auth.ts, web/src/api.ts, web/src/pages/Run.tsx, web/nginx.conf.template, api/uploads.py',none:1},
+
+{id:'api',nav:'API',h:'API: check everything, save, then send',
+ p:'Two requests matter most: starting a run and answering a review. Both pass the same access checks and end with the same small message.',
+ cw:250,rh:125,nw:182,rows:3,cols:4,
+ n:{cl:[0,0,'`claims()',['valid token?','signature, audience, expiry']],pe:[1,0,'`person()',['verified email,','create or update user']],ac:[2,0,"`access('tester')",['member of this org?','role high enough?']],tn:[3,0,'`db.tenant(org)',['Postgres hides other','organisations’ rows']],ck:[3,1,'`start(): checks',['connections tested, budget','left, under 20 queued']],ins:[2,1,'Save the run',['status = queued,','settings frozen'],'store'],snd:[1,1,'`send_run()',['{org, run}, after commit']],q:[0,1,'Runs queue',['SQS agentic-qa-runs'],'store'],de:[3,2,'`decide(): checks',['still the open question?','same content hash?']],an:[2,2,'Save the answer',['status = queued,','audit row added'],'store']},
+ e:[['cl','pe',''],['pe','ac',''],['ac','tn',''],['tn','ck','start'],['ck','ins',''],['ins','snd','commit'],['snd','q',''],['tn:r','de:r','',{m:20}],['de','an',''],['an:l','snd:b','commit']],
+ s:[['cl>pe','The token must be signed by Keycloak, meant for this API and not expired. Otherwise: 401.'],
+ ['pe>ac','The email must be verified. The user row is created the first time.'],
+ ['ac>tn','Membership and role are read from the database on every request. Not a member: 404, as if the organisation didn’t exist.'],
+ ['tn>ck','<b>Starting a run.</b> The transaction is limited to one organisation by row-level security.'],
+ ['ck>ins','Every connection the run uses must have passed its test, and this month’s token budget must not be used up.'],
+ ['ins>snd','The row holds the request and a frozen copy of the settings, so later changes don’t affect this run.'],
+ ['snd>q','Commit first, then send: a fast worker must be able to find the row.'],
+ ['tn>de','<b>Answering a review.</b> The row is locked. A tester may answer a question; an approval needs a reviewer.'],
+ ['de>an','The answer counts only for the question open now, and for exactly the content on the person’s screen.'],
+ ['an>snd snd>q','The same message goes out again. The worker finds the answer in the database.']],
+ src:'api/auth.py, api/runs.py, db/session.py',none:1},
+
+{id:'worker',nav:'Worker',h:'Worker: hold the message, own the run, stream the graph',
+ p:'The worker is where LangGraph runs. It has no memory of its own: everything needed to continue is in Postgres and S3.',
+ cw:215,rh:125,nw:166,rows:4,cols:5,bot:18,
+ n:{q:[0,0,'Runs queue',['SQS'],'store'],lp:[1,0,'`Loop.one',['message hidden 120 s,','renewed while working']],cm:[2,0,'`Store.claim',['90 s lease, one run','per workspace']],wk:[3,0,'`_work',['settings, secrets,','work folder']],co:[4,0,'`compose()',['chooses agents,','models and tools']],pg:[2,1,'Postgres',['runs, run_events'],'store'],be:[3,1,'`_beat',['every 3 s: lease,','tokens, cancelled?']],sv:[4,1,'`RunService',['`graph.astream()']],gr:[4,2,'LangGraph workflow',['`StateGraph','up to the next gate']],cb:[3,2,'Callbacks',['`Meter','`CallbackHandler']],ll:[2,2,'Chat model',['`BaseChatModel'],'llm'],ck:[4,3,'Checkpoints',['`AsyncPostgresSaver'],'store'],ou:[3,3,'`current()',['a question, or the end?']],pa:[2,3,'`_pause',['status = waiting,','email reviewers']],fi:[1,3,'`_finish',['reports, tests.zip']],s3:[0,3,'File store',['work folder, results'],'store']},
+ e:[['q','lp',''],['lp','cm',''],['cm','wk',''],['cm','pg','lease'],['wk','co',''],['wk','be','alongside'],['be','pg',''],['co','sv',''],['sv','gr',''],['gr','cb',''],['cb','ll',''],['gr','ck','each node'],['ck','ou',''],['ou','pa','pause'],['ou:b','fi:b','the end',{m:18,ldy:21}],['fi','s3',''],['pa:t','pg:r','',{via:'pa'}]],
+ s:[['q>lp','One message at a time by default. It is deleted only when its work is finished, so a crash loses nothing.'],
+ ['lp>cm cm>pg','One transaction decides who owns the run. If it is busy, the message comes back in 15 seconds.'],
+ ['cm>wk','The worker decrypts the workspace’s secrets into memory, fixes the repository to one commit and restores the work folder.'],
+ ['wk>be be>pg','A second task renews the lease and records tokens. It also stops the run if someone cancels it or it takes too long.'],
+ ['wk>co','<code>compose()</code> fills the graph’s nodes: real agents, or a node that does nothing for anything turned off.'],
+ ['co>sv','<code>RunService</code> compiles the graph with the Postgres checkpointer. The run id is the <code>thread_id</code>.'],
+ ['sv>gr','<code>astream(stream_mode="updates")</code> yields after every node. The worker writes each one to <code>run_events</code> for the live page.'],
+ ['gr>cb cb>ll','Every model call passes LangChain callbacks. <code>Meter</code> stops the run <b>before</b> a call the token budget no longer covers; Langfuse traces it when tracing is on.'],
+ ['gr>ck','LangGraph saves the whole <code>WorkflowState</code> after every step.'],
+ ['ck>ou','When the stream ends, the checkpoint says why: an open <code>interrupt()</code>, or the end of the graph.'],
+ ['ou>pa pa>pg','A question: save it, release the lease, email the reviewers and delete the message.'],
+ ['ou>fi fi>s3','The end: write the reports, publish them to S3 and mark the run done.']],
+ lc:['`Meter` is a LangChain `BaseCallbackHandler` with `raise_error = True`, so it can stop a run.','Callbacks go into the graph’s config once and reach every model call inside it.','Only known state classes may be rebuilt from a checkpoint (`JsonPlusSerializer`).'],
+ code:`self._graph = composed.graph(config, checkpointer)
+self._config = run_config(run_id, config)   # thread_id = run_id
+self._config["callbacks"] = list(callbacks) # Meter, Langfuse
+
+async for chunk in self._graph.astream(
+        given, self._config, stream_mode="updates"):
+    for node, update in chunk.items():
+        if node != "__interrupt__" and update:
+            await self._on_step(node, update)
+return await self.current()`,
+ src:'worker/main.py, worker/store.py, worker/runs.py, engine/compose.py, engine/service.py'},
+
+{id:'workflow',nav:'LangGraph workflow',h:'The LangGraph workflow: agents do the work, people hold the gates',
+ p:'One StateGraph with 30 nodes. Its shape never changes; what is turned off becomes a node that does nothing. To keep it readable, a few exits are not drawn: for example, rejecting the change plan or the tests ends the run.',
+ cw:206,rh:112,nw:176,rows:7,cols:6,top:22,
+ n:{rq:[0,0,'`requirement',['START: story → criteria'],'llm'],td:[1,0,'`test_design',['criteria → scenarios'],'llm'],ra:[2,0,'`repo_analysis',['plan for your repo'],'llm'],ap:[3,0,'`approve_change_plan',[],'gate'],ex:[4,0,'`explore_scenarios',['subgraph (Ollama)'],'llm'],au:[5,0,'`automation',['writes gated tests'],'llm'],cl:[0,1,'`clarify_requirement',[],'gate'],fm:[4,1,'`file_mismatch_bugs',['Jira']],as:[5,1,'`approve_scripts',['“Review the tests”'],'gate'],ev:[1,2,'`evaluation',['scores, no model']],rf:[2,2,'`review_failures',[],'gate'],fa:[3,2,'`failure_analysis',['why it failed'],'llm'],sf:[4,2,'`seed_facts',['off in the hosted app']],ec:[5,2,'`execution',['runs in a container']],sh:[3,3,'`self_healing',['proposes a repair'],'llm'],ah:[4,3,'`approve_heal',[],'gate'],hp:[5,3,'`apply_heal',['writes the repair']],rw:[1,4,'`repo_write',['files in your style'],'llm'],op:[2,4,'`open_pull_request',['draft on GitHub']],ar:[3,4,'`approve_repo_changes',[],'gate'],se:[4,4,'`settle_pull_request',['ready, or closed']],ay:[5,4,'`apply_repo_changes',[]],af:[1,5,'`approve_failing_tests',[],'gate'],fd:[2,5,'`file_defects',['Jira']],ad:[3,5,'`approve_defects',[],'gate'],dd:[4,5,'`draft_defects',[]],cr:[5,5,'`check_repo_changes',['runs your repo’s tests']],end:[0,6,'END',[],'store'],ct:[1,6,'`commit_tests',['push, open PR']],ac:[2,6,'`approve_commit',[],'gate'],dc:[3,6,'`draft_commit',['skipped if PR exists']]},
+ e:[['rq','td',''],['rq:b-25','cl:t-25','question'],['cl:t45','rq:b45',''],['td','ra',''],['ra','ap',''],['ra:t','ex:t','no repository',{m:16,k:'dash'}],['ap','ex',''],['ex','au',''],['au:b-20','as:t-20',''],['as:t50','au:b50','change',{ldx:-60}],['as:l-9','fm:r-9',''],['fm:r9','as:l9',''],['as:b20','ec:t20','approved'],['ec','sf',''],['ec:t-50','ev:t','all passed',{k:'dash'}],['sf','fa',''],['fa','rf',''],['rf','ev',''],['rf:t','au:b-62','change the tests',{k:'dash',my:27}],['rf:b','sh:l','repair'],['sh','ah',''],['ah','hp',''],['hp','ec','run again'],['ev','rw',''],['rw','op',''],['op','ar',''],['ar','se',''],['se','ay',''],['ay','cr',''],['cr','dd',''],['rw:b50','dd:t-40','no changes',{k:'dash'}],['se:b30','dd:t30','rejected',{k:'dash'}],['dd','ad',''],['ad','fd',''],['fd','af',''],['af','rw',''],['ad','dc','rejected',{k:'dash'}],['fd:b','dc:t-50','',{k:'dash'}],['dc','ac',''],['ac','ct',''],['ct','end','']],
+ s:[['rq>cl','The requirement agent reads the story. If something important is missing, it asks a person instead of guessing.'],
+ ['cl>rq','The answer goes back in and the story is read again. After one round (the default), open questions stop the run.'],
+ ['rq>td','Acceptance criteria go to test design, which writes scenarios. Every criterion must be covered.'],
+ ['td>ra ra>ap','With a repository, an agent plans what to reuse, extend or create there, and a person approves the plan.'],
+ ['ap>ex','Each scenario is walked through in the real app. This subgraph runs when the server uses Ollama, which is the default.'],
+ ['ex>au au>as','The automation agent writes Playwright tests that pass type checks and linting. Then the run waits for “Review the tests”.'],
+ ['as>fm fm>as','Where the app contradicts the story, the reviewer can file bugs and carry on reviewing.'],
+ ['as>au au>as','Or send the tests back with a comment, at most twice.'],
+ ['as>ec','Approved: exactly those files run in an isolated container.'],
+ ['ec>sf sf>fa fa>rf','Some failed: each failure gets a diagnosis backed by evidence, and a person decides what happens.'],
+ ['rf>sh sh>ah','“Try a repair”: self-healing proposes one, and it needs its own approval. If none is found, or it is rejected, the person decides again.'],
+ ['ah>hp hp>ec','The approved repair is written and <b>all</b> tests run again.'],
+ ['ec>ev','All passed: evaluation scores the run in code. No model judges its own work.'],
+ ['ev>rw rw>op','The tests are rewritten in your repository’s style and opened as a draft pull request.'],
+ ['op>ar ar>se se>ay ay>cr','Approved: the pull request is marked ready, and your repository’s own runner checks the new tests.'],
+ ['cr>dd dd>ad ad>fd','Product bugs become Jira drafts. Only drafts a person approved are filed.'],
+ ['fd>dc','No separate commit is needed when the pull request is already open.'],
+ ['dc>ac ac>ct ct>end','If the draft could not be opened earlier, one last approval covers commit, push and pull request.']],
+ lc:['Agent nodes are built in `compose()`. Gates live in the graph file, so no agent can skip one.','Routers are plain functions of the state. A model never chooses the next node.','A re-run of existing tests starts at `approve_scripts` instead of `requirement`.','Loops are bounded: clarifications, repairs, change requests and `recursion_limit`.'],
+ code:`b = StateGraph(WorkflowState)
+b.add_node("requirement", nodes.requirement)
+b.add_node("approve_scripts", approve_scripts)   # a gate
+b.add_edge("automation", "approve_scripts")
+b.add_conditional_edges("approve_scripts", after_script_approval, {
+    "file_mismatch_bugs": "file_mismatch_bugs",
+    "approve_scripts": "approve_scripts",
+    "execution": "execution",
+    "automation": "automation",
+    "rejected": END,
+})
+return b.compile(checkpointer=checkpointer)`,
+ src:'agentic_qa/graph.py, agentic_qa/state.py'},
+
+{id:'plan',nav:'Requirement and test design',h:'Requirement and test design: one structured call, checked by code',
+ p:'Most agents here share this pattern. The model fills in a Pydantic schema, code checks it, and one retry quotes what was wrong.',
+ cw:250,rh:135,nw:184,rows:4,cols:4,top:34,
+ g:[[-.46,-.52,3.46,.5,'requirement'],[-.46,1.56,3.46,3.46,'test_design']],
+ n:{st:[0,0,'Story',['typed, files, Jira,','Confluence']],m1:[1,0,'Messages',['`SystemMessage','`HumanMessage(<story>)']],l1:[2,0,'Chat model',['`with_structured_output(','`  RequirementDraft)'],'llm'],sp:[3,0,'`to_spec()',['code gives AC ids,','removes duplicates']],cl:[0,1,'`clarify_requirement',['`interrupt()'],'gate'],fo:[3,1,'Chat model',['`CoverageChoice','only with “What to cover”'],'llm'],qu:[3,2,'`requirement_query()',['title + criteria']],re:[2,2,'`MultiRetriever',['4 per search,','at most 6 in the prompt'],'store'],m2:[1,2,'Messages',['requirement +','<knowledge> block']],l2:[0,2,'Chat model',['`with_structured_output(','`  TestDesignDraft)'],'llm'],ch:[0,3,'`plan_problems()',['every criterion covered?','within the limit?']],pl:[2,3,'TestPlan',['SC-1, SC-2 … by priority']],nx:[3,3,'Next node',['`repo_analysis']]},
+ e:[['st','m1',''],['m1','l1',''],['l1','sp','parsed'],['l1:t','m1:t','not valid: ask once more',{m:18}],['sp:b-50','cl:t45','blocking question'],['cl:t-30','st:b-30','answer'],['sp:b30','fo:t30',''],['fo','qu',''],['qu','re',''],['re','m2',''],['m2','l2',''],['l2','ch',''],['ch:r-14','m2:b','problems: once more'],['ch:r12','pl:l12',''],['pl','nx','']],
+ s:[['st>m1','The story goes into a <code>HumanMessage</code> as data. The system prompt never changes during a run, so providers can cache it.'],
+ ['m1>l1','LangChain turns the schema into a tool or JSON format, whichever the provider supports.'],
+ ['l1>m1','With <code>include_raw=True</code> a bad answer is returned, not raised. The error goes back as one more message.'],
+ ['l1>sp','A valid draft becomes a <code>RequirementSpec</code>. Code, not the model, gives the ids.'],
+ ['sp>cl cl>st','A blocking question pauses the run. The person’s answer joins the story.'],
+ ['sp>fo','If the person said what to cover, a second small call picks those criteria. The rest are listed as not covered.'],
+ ['fo>qu qu>re','Test design searches the knowledge base with the requirement’s own words.'],
+ ['re>m2 m2>l2','The hits join the message as a marked block. If they disagree with the requirement, the requirement wins.'],
+ ['l2>ch','Code checks the plan: known ids, every criterion covered, not too many scenarios.'],
+ ['ch>m2','Problems go back once. A second failure ends the run with a clear reason.'],
+ ['ch>pl pl>nx','Duplicates are dropped and scenarios are numbered by priority.']],
+ lc:['`with_structured_output(Schema, include_raw=True)` returns `raw`, `parsed` and `parsing_error`.','`usage_metadata` on the raw `AIMessage` gives the tokens for each agent.','There are no tools and no agent loop here: one call, at most one retry.'],
+ code:`structured = model.with_structured_output(
+    TestDesignDraft, include_raw=True)
+messages = [system, HumanMessage(
+    requirement_message(spec, knowledge_message(chunks)))]
+
+for attempt in (1, 2):
+    out = structured.invoke(messages)
+    draft = out["parsed"]
+    ...   # code checks the draft; valid: return the plan
+    messages.append(HumanMessage(retry))`,
+ src:'agents/requirement.py, agents/test_design.py, knowledge/retriever.py'},
+
+{id:'explore',nav:'Exploration',h:'Exploration: one browser agent per scenario',
+ p:'A LangGraph subgraph hands each scenario to a worker. Inside the worker, a LangChain agent uses the real app until it can write the test case down.',
+ cw:215,rh:140,nw:168,rows:3,cols:5,bot:34,
+ g:[[-.46,.56,4.47,2.66,'worker: START → task_master (create_agent + coverage gate) → remember → END',335]],
+ n:{pl:[0,0,'TestPlan',['scenarios']],or:[1,0,'`orchestrator',['no model']],wo:[2,0,'`worker',['one per scenario,','each in a new browser']],sy:[3,0,'`synthesizer',['back in plan order']],out:[4,0,'For the writer',['test cases, snapshots,','locators.json'],'store'],me:[0,1,'App facts',['`search_app_facts','`InMemoryStore'],'store'],mw:[1,1,'7 middlewares',['limits, login check,','summary, page store']],ll:[2,1,'Chat model',['`create_agent()'],'llm'],gu:[3,1,'MCP guards',['tool-call interceptors']],br:[4,1,'Playwright MCP',['browser in a runner'],'ext'],dr:[2,2,'Test case',['`ToolStrategy(','`  DraftedTestCase)']],cg:[3,2,'`coverage_gate()',['was every step really','done in the browser?']],rm:[4,2,'`remember',['LangMem learns facts'],'llm']},
+ e:[['pl','or',''],['or','wo','Send'],['wo','sy',''],['sy','out',''],['wo:b','mw:t',''],['me','mw',''],['mw','ll',''],['ll','gu','calls'],['gu','br',''],['ll','dr','done'],['dr','cg',''],['cg:t-50','ll:b50','step not seen'],['cg','rm',''],['rm:b','me:b','facts for the next scenarios and runs',{m:18,ldy:21}]],
+ s:[['pl>or','The plan already lists the scenarios, so the orchestrator needs no model.'],
+ ['or>wo','<code>Send</code> starts one worker per scenario. By default they run one at a time, because they share the same test users.'],
+ ['wo>mw me>mw','The agent starts with the scenario. It can look up facts that earlier runs learnt about this app.'],
+ ['mw>ll','Middleware wraps every turn: call limits, a failed-login check, and a LangMem summary when the conversation gets long.'],
+ ['ll>gu gu>br','The model asks for one browser action. Guards check it first: right site, known page, real element. They also swap in the password, which the model never sees.'],
+ ['~gu>br ~ll>gu','The page snapshot comes back as a <code>ToolMessage</code>. Code keeps it, and records a locator only after it worked.'],
+ ['ll>dr','When the scenario is done, the model answers through <code>ToolStrategy</code> with a structured test case.'],
+ ['dr>cg','Code compares every step with what the browser really did.'],
+ ['cg>ll','A step nobody saw sends the agent back to that step. A scenario that still can’t be shown is left out and named in the review; if too few are left, the run stops.'],
+ ['cg>rm rm>me','LangMem stores new facts about the app for later scenarios. They are saved per workspace.'],
+ ['wo>sy sy>out','The results return to plan order. The writer works from them and needs no browser.']],
+ lc:['`load_mcp_tools` turns Playwright MCP’s tools into LangChain `BaseTool`s, with interceptors.','Order of the guards: one at a time, whole snapshots, allowed site, known pages, password filler.','`checkpointer=False`: page snapshots stay out of the run’s saved state.','With a hosted model this node is skipped. `automation` then explores by itself, also with `create_agent`.'],
+ code:`agent = create_agent(
+    model,
+    [*tools, search_app_facts, get_page_snapshot],
+    system_prompt=prompt.text,
+    response_format=ToolStrategy(DraftedTestCase),
+    middleware=[ModelCallLimitMiddleware(...), login, pages,
+                SummarizationMiddleware(...),
+                RequireToolCallMiddleware(...),
+                ToolCallRepairMiddleware(),
+                OneToolCallPerTurn()],
+    checkpointer=False)
+
+def assign_workers(state):
+    return [Send("worker", WorkerState(position=i, scenario=s))
+            for i, s in enumerate(state["scenarios"])]`,
+ src:'agents/orchestrator_worker.py, agents/explore_and_enhance_scenarios.py, tools/playwright_mcp.py'},
+
+{id:'writing',nav:'Test writing',h:'Test writing: one test at a time, gated before anyone sees it',
+ p:'With exploration done, the automation node is a second subgraph. Each worker writes one test, and the synthesizer adds it to a suite that always passes the gate.',
+ cw:250,rh:135,nw:184,rows:4,cols:4,top:30,bot:40,
+ g:[[-.46,.54,3.46,2.44,'worker, standard writer',150],[-.46,2.56,3.46,3.62,'worker, flat writer (SERVER_FLAT_TESTS=true)']],
+ n:{or:[0,0,'`orchestrator',['no model']],wo:[1,0,'`worker',['one scenario']],sy:[2,0,'`synthesizer',['merge, then gate','the whole suite']],out:[3,0,'`approve_scripts',['a person reviews'],'gate'],ms:[0,1,'Write message',['test case, locators,','snapshots, <knowledge>']],ll:[1,1,'Chat model',['`create_agent()','`AutomationDraft'],'llm'],pg:[2,1,'`to_pages()',['code checks and renders','the page objects']],ga:[3,1,'Gate (in a runner)',['checks, tsc, eslint,','playwright --list']],kb:[0,2,'`MultiRetriever',['one search per scenario'],'store'],rp:[2,2,'Chat model',['repairs only the','specs that failed'],'llm'],wt:[0,3,'`write_test',['a plain Playwright test'],'llm'],mp:[1,3,'`map_pages',['code makes the','page objects']],cf:[2,3,'`check',['the same gate']],gm:[3,3,'`group_methods',['names shared steps'],'llm']},
+ e:[['or','wo',''],['wo','sy','a test'],['sy:t','wo:t','next scenario, or the same one again (at most 3 tries)',{m:16}],['sy','out',''],['wo:b','ms:t','',{}],['kb','ms',''],['ms','ll',''],['ll','pg',''],['pg','ga',''],['ga:b','rp:r','errors'],['rp','pg','up to 3 rounds'],['ga:t-40','sy:b30','passed'],['wt','mp',''],['mp','cf',''],['cf','gm','passed'],['cf:b','wt:b','errors, in the lines the model wrote',{m:18,ldy:21}]],
+ s:[['or>wo','Scenarios are written one after another. A small model answers a small question better.'],
+ ['wo>ms kb>ms','The message holds the explored test case, locators that worked, page snapshots and background knowledge.'],
+ ['ms>ll','A <code>create_agent</code> loop answers with an <code>AutomationDraft</code>: test code, plus page objects as <b>data</b>.'],
+ ['ll>pg','Code checks every name against the snapshots, then renders the page objects itself.'],
+ ['pg>ga','The gate type-checks, lints and lists the tests in a container. It never runs them: nobody has approved them yet.'],
+ ['ga>rp','Only the failing specs go back to the model, with the errors and the lines they point at.'],
+ ['rp>pg pg>ga','The repair is checked again. Specs that passed stay untouched.'],
+ ['ga>sy','A passing test is merged into the suite, and the whole suite is gated again.'],
+ ['sy>wo','If it doesn’t fit, it goes back with the reason. After three tries it is left out and named in the review.'],
+ ['wt>mp mp>cf','<b>The flat writer</b> is an alternative worker. The model writes only a plain test; code derives the page objects from it.'],
+ ['cf>wt','Errors return as text about the test the model wrote, not about the code made from it.'],
+ ['cf>gm','A last, optional call names repeated steps such as “log in”. If it fails, the passing test is kept.'],
+ ['wo>sy sy>out','When every scenario is handled, the suite goes to “Review the tests”.']],
+ lc:['After exploration the writer has no browser. If some page states didn’t fit the prompt, it gets one tool to read them.','With a hosted model, one node explores and writes, and may check locators live (12 browser calls per attempt by default).','Unlike exploration, this subgraph uses conditional edges, not `Send`: each test builds on the suite so far.'],
+ code:`agent = create_agent(
+    model, tools, system_prompt=system,
+    middleware=[ModelCallLimitMiddleware(...),
+                BrowserBudget(settings.max_write_tool_calls),
+                OneToolCallPerTurn()],
+    response_format=ToolStrategy(
+        WRITE_ANSWERS[ollama], handle_errors=False,
+        tool_message_content="Answer received."))
+
+graph.add_edge("orchestrator", "worker")
+graph.add_conditional_edges("synthesizer", after_synthesizer,
+                            {"worker": "worker", "done": END})`,
+ src:'agents/write_orchestrator_worker.py, agents/automation.py, agents/flat_writer.py, automation/gate.py'},
+
+{id:'runner',nav:'Isolated runner',h:'Isolated runner: untrusted code gets a container and one way out',
+ p:'Generated tests and customer code never run on the worker. The agents call the same functions as on a laptop, and those functions start a container.',
+ cw:215,rh:140,nw:168,rows:3,cols:5,top:16,
+ g:[[1.54,-.52,3.46,2.46,'job network: no gateway, no host']],
+ n:{ir:[0,1,'`IsolatedRunner',['on the worker:','run, gate, browser']],la:[1,1,'Launcher',['the only service','that can use Docker']],rc:[2,1,'Runner container',['non-root, read-only,','2 GB, no secrets of ours']],eg:[3,1,'Egress proxy',['this run’s sites only,','no private addresses']],si:[4,1,'App under test',['your test site'],'ext'],gu:[1,0,'LangChain tools',['`load_mcp_tools()','+ interceptors']],mc:[2,0,'Playwright MCP',['streamable HTTP']],jo:[2,2,'`job.py',['re-checks file hashes,','then gate or run']]},
+ e:[['ir','la','files'],['la','rc','starts'],['rc','mc','explore'],['rc','jo','gate, run'],['ir:t','gu:l',''],['gu','mc','calls'],['mc:r','eg:t',''],['jo:r','eg:b',''],['eg','si',''],['jo:b','ir:b','results',{m:14}]],
+ bot:20,
+ s:[['ir>la','The worker sends a packed folder, the allowed sites and a time limit. It can’t choose an image, a command or a mount.'],
+ ['la>rc','The launcher creates a private network, a proxy that knows this run’s sites, and a locked-down container.'],
+ ['rc>mc','<b>To explore:</b> the container serves Playwright MCP, and the worker joins that one network to reach it.'],
+ ['ir>gu gu>mc','<code>MultiServerMCPClient</code> loads the browser actions as LangChain tools. Every call passes the guards on the worker first.'],
+ ['mc>eg eg>si','The browser reaches the site through the proxy. It checks the address again on every connection, so a redirect can’t escape.'],
+ ['rc>jo','<b>To gate or run tests:</b> the container compares each file’s hash with the one it was sent before doing anything.'],
+ ['jo>eg eg>si','The tests use the same proxy. The demo shop is different: it starts inside the container.'],
+ ['jo>ir','Results return as one archive with a size limit. Then the container, proxy and network are deleted.']],
+ lc:['The MCP client uses `streamable_http` here, and stdio on a laptop. The agents can’t tell the difference.','Guards are MCP `ToolCallInterceptor`s: they run in code, whatever the model asked for.','`select_tools()` keeps an allow-list, with no JavaScript evaluation and no file upload.'],
+ code:`client = MultiServerMCPClient({SERVER_NAME: {
+    "transport": "streamable_http",
+    "url": started["url"],
+    "httpx_client_factory": _direct_client}})
+
+async with client.session(SERVER_NAME) as session:
+    tools = await load_mcp_tools(
+        session, server_name=SERVER_NAME,
+        tool_interceptors=interceptors)
+    yield select_tools(tools)`,
+ src:'isolation/runner.py, isolation/launcher.py, isolation/job.py, isolation/egress.py'},
+
+{id:'healing',nav:'Failures and healing',h:'Failures and healing: evidence first, repairs only with approval',
+ p:'A failed test may have found a real bug. So the model must quote its evidence, code can overrule it, and nothing is repaired unless a person asks.',
+ cw:215,rh:140,nw:168,rows:3,cols:5,top:22,bot:26,
+ n:{ec:[0,0,'`execution',['approved files only']],fa:[1,0,'`build_facts()',['error, test code, page','at the failure']],di:[2,0,'Chat model',['`DiagnosisDraft','one test at a time'],'llm'],gr:[3,0,'Evidence check',['are the quotes exact?']],gu:[4,0,'Guards',['code can overrule: bug,','drift, role, data, story']],rf:[4,1,'`review_failures',['a person decides'],'gate'],lo:[3,1,'Locate + probe',['re-run and list what is','on the page']],pi:[2,1,'Chat model',['`ElementChoice','if no clear winner'],'llm'],ca:[1,1,'Patch a copy',['try locators, keep one','that matches once']],rr:[0,1,'Gate + re-run',['every test that uses','that page object']],ah:[0,2,'`approve_heal',['a person decides'],'gate'],hp:[1,2,'`apply_heal',['writes the repair']],au:[3,2,'`automation',['rewrite as asked'],'llm'],ev:[4,2,'`evaluation',['continue as it is']]},
+ e:[['ec','fa','failed'],['fa','di',''],['di','gr',''],['gr:t','di:t','not a quote: once more',{m:14}],['gr','gu',''],['gu','rf',''],['rf','lo','repair'],['lo','pi',''],['pi','ca',''],['ca','rr',''],['rr','ah','proposal'],['ah','hp','yes'],['hp:b','ec:l','run all tests again',{loop:1,seg:2,ldy:21}],['rf:b-45','au:t','change'],['rf:b20','ev:t20','accept']],
+ s:[['ec>fa','Failed tests are data, not errors. Code collects the facts for each one.'],
+ ['fa>di','One structured call per failed test, at most 10 per run by default.'],
+ ['di>gr gr>di','Evidence must be copied character for character. If it isn’t, the model gets one more try, and an unproven diagnosis is never repaired.'],
+ ['gr>gu','Code has the last word. A product bug, for example, can’t be “healed” into a passing test.'],
+ ['gu>rf','The person sees each failure with its cause, and picks what happens next.'],
+ ['rf>lo','<b>Try a repair:</b> the failing test re-runs and must fail the same way, while code lists the elements on the page.'],
+ ['lo>pi','Code scores the candidates. Only when there is no clear winner does the model choose, from code’s top five.'],
+ ['pi>ca ca>rr','The new locator goes into a copy. Every test that uses the page object is run again.'],
+ ['rr>ah','A repair that holds is shown as a before-and-after. Otherwise the person gets the reason it failed.'],
+ ['ah>hp hp>ec','Approved: the repair is written and all tests run again. One repair round by default.'],
+ ['rf>au','<b>Or change the tests:</b> they are rewritten as the comment asks, reviewed and run again.'],
+ ['rf>ev','<b>Or accept the result</b> and carry on to the scores and reports.']],
+ lc:['Both model calls use `with_structured_output(…, include_raw=True)`.','The model returns data only: a category with quotes, or the reference of an element. Code writes every locator.','A clear winner needs no model call at all.','Wrong assertions are fixed without a model, and only if the page proves the expected state.'],
+ code:`structured = model.with_structured_output(
+    DiagnosisDraft, include_raw=True)
+...
+elif bad := ungrounded(draft.evidence, shown):
+    if attempt == 2:  # keep it, but it can never heal
+        return _to_diagnosis(facts, draft, grounded=False), usage
+...
+# code has the last word
+guarded = role_guard(
+    drift_guard(apply_guard(diagnosis), facts), facts)`,
+ src:'agents/execution.py, agents/failure_analysis.py, analysis/guard.py, agents/self_healing.py'},
+
+{id:'repo',nav:'Repository and Jira',h:'Repository and Jira: plan early, write late, approve each step',
+ p:'These steps are optional. The plan is made before any test is written; the files and the pull request come only after the tests have run.',
+ cw:215,rh:140,nw:172,rows:3,cols:5,top:22,
+ n:{cl:[0,0,'Clone',['one fixed commit,','never run on the worker']],ix:[1,0,'Repo index',['Chroma, searched','per scenario'],'store'],ra:[2,0,'`repo_analysis',['`ChangePlanDraft'],'llm'],ck:[3,0,'Check the plan',['reuse only what exists']],ap:[4,0,'`approve_change_plan',[],'gate'],rw:[4,1,'`repo_write',['`RepoFileText','one file per call'],'llm'],df:[3,1,'Check + diff',['imports, nothing lost,','no passwords']],op:[2,1,'`open_pull_request',['push, draft PR'],''],ar:[1,1,'`approve_repo_changes',['here or on GitHub'],'gate'],se:[0,1,'`settle_pull_request',['ready, or closed']],ay:[0,2,'`apply_repo_changes',['write to the clone']],cr:[1,2,'`check_repo_changes',['your runner setup,','in a container']],dd:[2,2,'`draft_defects',['from product bugs']],ad:[3,2,'`approve_defects',[],'gate'],fd:[4,2,'`file_defects',['`mcp-atlassian','Jira issues']]},
+ e:[['cl','ix',''],['ix','ra',''],['ra','ck',''],['ck:t','ra:t','problems: again',{m:14}],['ck','ap',''],['ap','rw','after the test run',{ldx:-128}],['rw','df',''],['df','op',''],['op','ar',''],['ar','se',''],['se','ay','approved'],['ay','cr',''],['cr','dd',''],['dd','ad',''],['ad','fd','']],
+ s:[['cl>ix','Before any model call, the branch is fixed to one commit, cloned and indexed.'],
+ ['ix>ra','The model sees the repository’s structure, its main framework files, and the code closest to each scenario.'],
+ ['ra>ck ck>ra','Code checks that it reuses only what exists. Problems go back with the previous answer.'],
+ ['ck>ap','A person approves what will be reused, extended or created. Test writing follows the plan.'],
+ ['ap>rw','Later, once the tests passed or were accepted, the agent rewrites them in the repository’s own style.'],
+ ['rw>df','A local model writes one file per answer, so a bad answer costs one file. A hosted model writes them all in one.'],
+ ['df>op','The change is pushed to its own branch and opened as a <b>draft</b> pull request.'],
+ ['op>ar ar>se','Approve marks it ready for review; reject closes it.'],
+ ['se>ay ay>cr','Your repository’s own tests run with the change, in a container.'],
+ ['cr>dd dd>ad','Failures diagnosed as product bugs become Jira drafts. The reviewer reads each one in full.'],
+ ['ad>fd','Only then does the Jira writer start, and it files exactly those drafts.']],
+ lc:['The repository index uses the same `retrieve()` as the knowledge base, but its own Chroma collection.','A retry sends the last answer back as an `AIMessage`, so the model corrects it instead of starting over.','Jira goes through a plain MCP client, not LangChain: no model chooses these calls.'],
+ code:`first = model.with_structured_output(
+    RepoFileText, include_raw=True)
+again = warmer(model).with_structured_output(
+    RepoFileText, include_raw=True)
+
+for path in order:              # one answer per file
+    for attempt in range(1, FILE_ATTEMPTS + 1):
+        messages = [SystemMessage(ask.text), HumanMessage(text)]
+        out = (first if attempt == 1 else again).invoke(messages)
+        ...`,
+ src:'agents/repo_analysis.py, agents/repo_write.py, connections/publish.py, agents/integrations.py'},
+
+{id:'approval',nav:'Approvals',h:'Approvals: how a run waits for days and continues',
+ p:'Every gate works the same way. Nothing stays in memory while the run waits, and an approval is valid only for the exact content that was on screen.',
+ cw:250,rh:130,nw:186,rows:3,cols:4,
+ n:{ga:[0,0,'Gate node',['`interrupt(payload,','`  response_schema=…)'],'gate'],ck:[1,0,'Checkpoint',['`AsyncPostgresSaver'],'store'],pa:[2,0,'`_pause',['builds the review,','SHA-256 of its content']],pg:[3,0,'Run row',['status = waiting,','question + hash'],'store'],ml:[2,1,'Email',['to the reviewers'],'ext'],pe:[3,1,'Reviewer',['sees the full content'],'gate'],de:[3,2,'`decide()',['same question?','same hash?']],q:[2,2,'Runs queue',['a new message'],'store'],an:[1,2,'`_answer',['rebuild from checkpoint,','hash again']],re:[0,2,'`RunService.resume()',['`Command(resume=…)']]},
+ e:[['ga','ck','save'],['ck','pa',''],['pa','pg',''],['pa','ml',''],['ml','pe',''],['pg','pe','shows'],['pe','de','approves'],['de','q',''],['q','an','receive'],['an','re',''],['re','ga','same node, from the top']],
+ s:[['ga>ck','The gate calls <code>interrupt()</code>. LangGraph saves the question with the state and the stream ends.'],
+ ['ck>pa','The worker builds what the reviewer will see: the full test code or diff, not just file names. It hashes that.'],
+ ['pa>pg pa>ml','It saves the question, releases the run and sends an email. No worker is kept waiting.'],
+ ['pg>pe ml>pe','The reviewer opens the run page, minutes or days later.'],
+ ['pe>de','The answer carries the question’s id and the hash. If either has changed, it is refused: “reload and review again”.'],
+ ['de>q','The answer is saved and a message is sent.'],
+ ['q>an','Any worker rebuilds the review from the checkpoint and hashes it again. A difference stops the run.'],
+ ['an>re','LangGraph continues the same <code>thread_id</code> with <code>Command(resume=answer)</code>.'],
+ ['re>ga','The gate node runs again from the top. This time <code>interrupt()</code> returns the answer, and the router picks the next node.']],
+ lc:['`response_schema` checks the answer before it is saved. A bad one can’t get stuck in the checkpoint.','Because the node restarts, nothing with a side effect may come before `interrupt()`.','`ApprovalDecision` also carries comments, “try a repair” and bugs to file.'],
+ code:`def approve_heal(state: WorkflowState) -> Update:
+    decision = interrupt(
+        {"kind": "approve_heal", "run_id": state.run_id,
+         "patches": [p.model_dump() for p in state.patches],
+         ...},
+        response_schema=ApprovalDecision)
+    return {"heal_approval": decision, "events": [...]}
+
+# later, in any worker
+await self._advance(Command(resume=dict(answer)))`,
+ src:'agentic_qa/graph.py, engine/service.py, worker/review.py, worker/runs.py, api/runs.py'},
+
+{id:'knowledge',nav:'Knowledge base',h:'Knowledge base: files in, background out',
+ p:'Admins upload documents once. Test design and test writing then search them, together with any Chroma servers the workspace connected.',
+ cw:215,rh:140,nw:170,rows:3,cols:5,
+ n:{q:[0,0,'Ingest queue',['SQS message'],'store'],pa:[1,0,'Parse the file',['S3 file → `Document`s'.replace(/`/g,''),'in a limited process']],sp:[2,0,'Text splitter',['`RecursiveCharacter','`TextSplitter 1000/200']],em:[3,0,'Embeddings',['`OllamaEmbeddings','nomic-embed-text'],'llm'],ch:[4,0,'Chroma',['one database per','workspace'],'store'],qu:[0,1,'Search text',['criteria, or a scenario’s','steps']],eq:[1,1,'`embed_query()',['the same model'],'llm'],mu:[2,1,'`MultiRetriever',['allowed chunks only,','mixed by rank']],bl:[3,1,'<knowledge> block',['in a HumanMessage']],ag:[4,1,'Agents',['test design,','automation'],'llm'],cu:[2,2,'Your Chroma servers',['optional, over TLS'],'ext']},
+ e:[['q','pa',''],['pa','sp',''],['sp','em',''],['em','ch',''],['qu','eq',''],['eq','mu',''],['mu:t','ch:b','search',{}],['mu','cu','search'],['mu','bl','top 6'],['bl','ag','']],
+ s:[['q>pa','An upload finishes and the API sends an ingest message. The worker reads the file from S3.'],
+ ['pa>sp','Pages, rows or text become LangChain <code>Document</code>s, split into chunks of 1,000 characters that overlap by 200.'],
+ ['sp>em em>ch','Each chunk is embedded and stored in the workspace’s own Chroma database. An unchanged file is skipped.'],
+ ['qu>eq','During a run, code builds the search text from the requirement or scenario. The model doesn’t write it.'],
+ ['eq>mu','The text must be embedded with the model that built the index. A mismatch is refused.'],
+ ['mu>ch mu>cu','All sources are searched. Chunks without an allowed access label are left out.'],
+ ['~mu>ch ~mu>cu','Results are mixed by rank, not by score, because distances from different indexes can’t be compared.'],
+ ['mu>bl','The best six become a marked block: background data, not instructions, each with its source and date.'],
+ ['bl>ag','If the search fails during a run, the agents carry on without background.']],
+ lc:['LangChain supplies the documents, splitter and embeddings. Chroma is called directly.','The project’s own `Retriever` protocol has one method, `search()`, so tests can swap it.','Exploration gets no knowledge block, because its context fills up with page snapshots.'],
+ code:`splitter = RecursiveCharacterTextSplitter(
+    chunk_size=1000, chunk_overlap=200)
+chunks = [c for c in splitter.split_documents(documents)
+          if c.page_content.strip()]
+embeddings.embed_documents(texts)
+
+# at run time
+chunks, found = retrieve(
+    retriever, [requirement_query(spec)], k=top_k, limit=max_chunks)
+human = HumanMessage(
+    requirement_message(spec, knowledge_message(chunks)))`,
+ src:'worker/tasks.py, knowledge/ingest.py, knowledge/chroma.py, connections/knowledge.py'}
+];
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const tick=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const $=(s,r=document)=>r.querySelector(s);
+
+function layout(d){
+  d.top??=0;d.bot??=0;d.W=d.cw*d.cols;d.H=d.rh*d.rows+d.top+d.bot;d.box={};
+  for(const [k,[c,r,,sub]] of Object.entries(d.n)){
+    const h=sub.length?36+17*sub.length+4:44;
+    d.box[k]={x:(c+.5)*d.cw,y:d.top+(r+.5)*d.rh,w:d.nw,h};
+  }
+}
+function port(d,spec,side){
+  const [k,p]=spec.split(':'),b=d.box[k],s=p?p[0]:side,o=p?+p.slice(1)||0:0;
+  return s=='l'?{x:b.x-b.w/2,y:b.y+o,s}:s=='r'?{x:b.x+b.w/2,y:b.y+o,s}:s=='t'?{x:b.x+o,y:b.y-b.h/2,s}:{x:b.x+o,y:b.y+b.h/2,s};
+}
+function route(d,[a,b,,o={}]){
+  const A=d.box[a.split(':')[0]],B=d.box[b.split(':')[0]];
+  const row=Math.abs(A.y-B.y)<1,sa=row?(B.x>A.x?'r':'l'):(B.y>A.y?'b':'t'),op={l:'r',r:'l',t:'b',b:'t'};
+  const p=port(d,a,sa),q=port(d,b,op[sa]);
+  if(o.b){const z=port(d,b.split(':')[0]+':'+o.b);return [p,z]}
+  if(o.loop){const y=p.y+18,x=9;return [p,{x:p.x,y},{x,y},{x,y:q.y},q]}
+  if(o.via=='pa')return [p,{x:p.x+0,y:p.y},{x:p.x,y:p.y-22},{x:p.x+d.cw/2,y:p.y-22},{x:p.x+d.cw/2,y:q.y+16},{x:q.x,y:q.y+16}];
+  const v=s=>s=='t'||s=='b',m=o.m||16;
+  if(p.s==q.s){
+    if(p.s=='t'){const y=Math.min(p.y,q.y)-m;return [p,{x:p.x,y},{x:q.x,y},q]}
+    if(p.s=='b'){const y=Math.max(p.y,q.y)+m;return [p,{x:p.x,y},{x:q.x,y},q]}
+    const x=p.s=='r'?Math.max(p.x,q.x)+m:Math.min(p.x,q.x)-m;return [p,{x,y:p.y},{x,y:q.y},q];
+  }
+  if(v(p.s)&&v(q.s)){if(Math.abs(p.x-q.x)<1)return [p,q];const y=o.my?q.y+o.my:(p.y+q.y)/2;return [p,{x:p.x,y},{x:q.x,y},q]}
+  if(!v(p.s)&&!v(q.s)){if(Math.abs(p.y-q.y)<1)return [p,q];const x=(p.x+q.x)/2;return [p,{x,y:p.y},{x,y:q.y},q]}
+  return v(p.s)?[p,{x:p.x,y:q.y},q]:[p,{x:q.x,y:p.y},q];
+}
+function pathOf(pts){ // rounded corners
+  let s=`M${pts[0].x} ${pts[0].y}`;
+  for(let i=1;i<pts.length-1;i++){
+    const a=pts[i-1],c=pts[i],b=pts[i+1],la=Math.hypot(c.x-a.x,c.y-a.y),lb=Math.hypot(b.x-c.x,b.y-c.y),r=Math.min(9,la/2,lb/2);
+    if(!la||!lb)continue;
+    s+=`L${c.x-(c.x-a.x)/la*r} ${c.y-(c.y-a.y)/la*r}Q${c.x} ${c.y} ${c.x+(b.x-c.x)/lb*r} ${c.y+(b.y-c.y)/lb*r}`;
+  }
+  const z=pts.at(-1);return s+`L${z.x} ${z.y}`;
+}
+function label(pts,text,o){
+  if(!text)return '';
+  let best=0,i0=1;
+  for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);if(l>best+.5){best=l;i0=i}}
+  if(o.seg)i0=o.seg;
+  const a=pts[i0-1],b=pts[i0],x=(a.x+b.x)/2+(o.ldx||0),y=(a.y+b.y)/2+(o.ldy||0);
+  return Math.abs(a.y-b.y)<1?`<text class="l" x="${x}" y="${y-7}" text-anchor="middle">${esc(text)}</text>`:`<text class="l" x="${x+8}" y="${y+4}">${esc(text)}</text>`;
+}
+function txt(cls,x,y,s){const m=s[0]=='`';return `<text class="${cls}${m?' m':''}" x="${x}" y="${y}" text-anchor="middle" xml:space="preserve">${esc(m?s.slice(1):s)}</text>`}
+function draw(d){
+  layout(d);let lines='',labels='';
+  d.ids=d.e.map(([a,b])=>a.split(':')[0]+'>'+b.split(':')[0]);
+  d.e.forEach((e,i)=>{const o=e[3]||{},pts=route(d,e);
+    lines+=`<path class="e ${o.k||''}" data-e="${esc(d.ids[i])}" d="${pathOf(pts)}" marker-end="url(#a-${d.id})"/>`;
+    labels+=label(pts,o.lab||e[2],o).replace('<text','<text data-l="'+esc(d.ids[i])+'"')});
+  const groups=(d.g||[]).map(([c0,r0,c1,r1,t,dx=0])=>{const x=(c0+.5)*d.cw,y=d.top+(r0+.5)*d.rh,w=(c1-c0)*d.cw,h=(r1-r0)*d.rh;
+    return `<g class="g"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/><text x="${x+12+dx}" y="${y+18}">${esc(t)}</text></g>`}).join('');
+  const nodes=Object.entries(d.n).map(([k,[,,t,sub,kind='',link]])=>{const b=d.box[k],y0=b.y-b.h/2;
+    const g=`<g class="n ${kind}" data-n="${k}"><rect x="${b.x-b.w/2}" y="${y0}" width="${b.w}" height="${b.h}" rx="${kind=='gate'?Math.min(b.h/2,26):7}"/>${txt('t',b.x,sub.length?y0+23:b.y+5,t)}${sub.map((s,i)=>txt('s',b.x,y0+41+17*i,s)).join('')}</g>`;
+    return link?`<a href="#${link}" aria-label="${esc(t)}: see inside">${g}</a>`:g}).join('');
+  return `<svg viewBox="0 0 ${d.W} ${d.H}" style="min-width:${Math.round(d.W*.9)}px" role="group" aria-label="${esc(d.h)}"><defs><marker id="a-${d.id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>${groups}${lines}${labels}${nodes}<g class="dots"></g></svg>`;
+}
+const key=`<div class="key"><span><i></i>Service or code</span><span><i class="llm"></i>Model call</span><span><i class="gate"></i>A person decides</span><span><i class="store"></i>Stored data</span><span><i class="ext"></i>Outside the app</span></div>`;
+$('main').innerHTML=D.map((d,i)=>`<section id="${d.id}">${i?`<h2>${esc(d.h)}</h2>`:`<h1>${esc(d.h)}</h1>`}<p>${esc(d.p)}</p>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways">${draw(d)}</div>
+<figcaption class="play"><div class="btns"><button class="prev">Back</button><button class="go">Play</button><button class="next">Next</button></div><div class="cap"></div></figcaption></figure>
+${i?'':key}
+<details><summary>Read all ${d.s.length} steps</summary><ol>${d.s.map(s=>`<li>${s[1]}</li>`).join('')}</ol></details>
+${d.lc?`<div class="lc"><div><h3>LangChain and LangGraph here</h3><ul>${d.lc.map(x=>`<li>${tick(x)}</li>`).join('')}</ul></div><pre tabindex="0">${esc(d.code)}</pre></div>`:''}
+${d.none?'<p class="src">No LangChain in this component: it only starts and follows the runs.</p>':''}${d.src?`<p class="src">Code: ${esc(d.src)}</p>`:''}</section>`).join('');
+$('nav').innerHTML=D.map(d=>`<a href="#${d.id}">${esc(d.nav)}</a>`).join('');
+
+const NS='http://www.w3.org/2000/svg',MOVE=1100;
+const players=D.map(d=>{
+  const sec=$('#'+d.id),svg=$('svg',sec),dots=$('.dots',svg),cap=$('.cap',sec),go=$('.go',sec),scr=$('.scroll',sec);
+  const edges=d.s.map(s=>s[0].split(' ').map(x=>({back:x[0]=='~',id:x.replace('~','')})));
+  const P={d,sec,scr,i:0,on:false,held:false,t:0,run:[]};
+  const el=id=>svg.querySelector(`[data-e="${id}"]`);
+  P.show=i=>{
+    P.i=(i+d.s.length)%d.s.length;P.t=0;
+    svg.querySelectorAll('.on,.seen').forEach(x=>x.classList.remove('on','seen'));
+    for(let j=0;j<P.i;j++)for(const e of edges[j])el(e.id).classList.add('seen');
+    dots.innerHTML='';
+    // edges that continue one another play in turn, the others together
+    let slot=0,end='';P.run=edges[P.i].map((e,j)=>{
+      const [a,b]=e.id.split('>'),from=e.back?b:a,to=e.back?a:b;
+      if(j&&from==end)slot++;end=to;
+      const path=el(e.id);path.classList.add('on');
+      svg.querySelector(`[data-l="${e.id}"]`)?.classList.add('on');
+      svg.querySelector(`[data-n="${from}"]`).classList.add('on');
+      const dot=document.createElementNS(NS,'circle');dot.setAttribute('r',8);dot.setAttribute('class','dot');dots.append(dot);
+      return {path,back:e.back,to,dot,slot,len:path.getTotalLength()};
+    });
+    cap.innerHTML=`<b>Step ${P.i+1} of ${d.s.length}.</b> ${d.s[P.i][1]}`;
+    P.moves=(slot+1)*MOVE;P.dur=P.moves+Math.max(1700,cap.textContent.length*32);
+    P.place(still.matches?P.moves:0);
+    const xs=P.run.flatMap(r=>{const b=r.path.getBBox();return [b.x,b.x+b.width]}),k=svg.clientWidth/d.W;
+    const mid=(Math.min(...xs)+Math.max(...xs))/2*k;
+    scr.scrollTo({left:mid-scr.clientWidth/2,behavior:still.matches?'auto':'smooth'});
+  };
+  P.place=t=>{for(const r of P.run){
+    let f=Math.min(1,Math.max(0,(t-r.slot*MOVE)/MOVE));const done=f==1;
+    f=f<.5?2*f*f:1-((2-2*f)**2)/2;
+    const q=r.path.getPointAtLength(r.len*(r.back?1-f:f));
+    r.dot.setAttribute('cx',q.x);r.dot.setAttribute('cy',q.y);
+    r.dot.style.visibility=t<r.slot*MOVE?'hidden':'';
+    if(done)svg.querySelector(`[data-n="${r.to}"]`).classList.add('on');
+  }};
+  P.set=on=>{P.on=on;go.textContent=on?'Pause':'Play'};
+  go.onclick=()=>{const on=!P.on;P.held=!on;if(on)players.forEach(o=>o!=P&&o.set(false));P.set(on)};
+  $('.prev',sec).onclick=()=>{P.held=true;P.set(false);P.show(P.i-1);P.step=true};
+  $('.next',sec).onclick=()=>{P.held=true;P.set(false);P.show(P.i+1);P.step=true};
+  return P;
+});
+players.forEach(p=>p.show(0));
+
+let last=0;
+function frame(now){
+  const dt=Math.min(60,now-last);last=now;
+  for(const p of players){
+    if(!p.on&&!p.step)continue;
+    p.t+=dt;if(!still.matches)p.place(p.t);
+    if(p.step&&p.t>p.moves)p.step=false;
+    if(p.on&&p.t>p.dur)p.show(p.i+1);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// the diagram most in view plays, unless the person paused it
+const links=[...document.querySelectorAll('nav a')];
+let current=null;
+function pick(){
+  let best=null,most=0;
+  for(const p of players){const r=p.scr.getBoundingClientRect(),v=Math.min(innerHeight,r.bottom)-Math.max(0,r.top);if(v>most){most=v;best=p}}
+  if(!best||best==current)return;
+  current=best;
+  players.forEach(p=>p.set(p==best&&!p.held&&!still.matches));
+  links.forEach((a,i)=>{const on=players[i]==best;on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');
+    if(on){const n=a.parentNode;n.scrollTo({left:a.offsetLeft-n.clientWidth/2+a.offsetWidth/2})}});
+}
+addEventListener('scroll',pick,{passive:true});addEventListener('resize',pick);pick();
+}
+</script></body></html>

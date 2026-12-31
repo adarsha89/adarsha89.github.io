@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Customer Support architecture</title>
+<meta name="claude:search" content="Animated architecture diagrams of the AI Customer Support agent. A moving dot follows one message from the chat page through the API, the LangChain agent, policy search, MCP tools and order cancellation, plus the ingest worker, Docker Compose, AWS and evaluation. One overview, then a detailed diagram per component. Also: system design diagram, RAG and MCP request flow.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--box:light-dark(#fff,#0d3545);--store:light-dark(#b9dfeb,#17506a);--dim:light-dark(#3b5a67,#a3c3cf);--line:light-dark(#6d93a1,#5b8798);--hot:#ff2e7e;--band:light-dark(#cde8f1,#092b39)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:clamp(25px,3vw,34px)}
+p{margin:0;max-width:70ch}
+section{padding:clamp(28px,4vw,56px) max(16px,calc((100vw - 1240px)/2))}
+section:nth-of-type(even){background:var(--band)}
+section>p{margin-top:12px}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:4px;overflow-x:auto;background:var(--ink);padding:6px max(16px,calc((100vw - 1240px)/2))}
+nav a{flex:none;color:var(--bg);text-decoration:none;font-size:14px;font-weight:500;padding:9px 11px;border-radius:6px}
+nav a:hover{text-decoration:underline}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:2px solid var(--bg);outline-offset:-4px}nav a[aria-current]:focus-visible{outline-color:var(--ink)}
+figure{margin:20px 0 0}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+.t{font-size:15px;font-weight:600}.s{font-size:13px}.m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-size:12px}
+.t.m{font-size:13px}
+.n rect,.n path{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+.n.llm rect{fill:var(--ink);stroke:var(--ink)}.n.llm text{fill:var(--bg)}
+.n.store rect{fill:var(--store)}
+.n.ext rect{fill:none;stroke-dasharray:5 4}
+.n.gate rect{stroke:var(--ink);stroke-width:3}
+.n.on>rect{stroke:var(--hot);stroke-width:4}
+a:focus-visible .n rect,button:focus-visible,summary:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.e{fill:none;stroke:var(--line);stroke-width:1.75}.e.dash{stroke-dasharray:5 4}
+.e.seen{stroke:var(--ink)}.e.on{stroke:var(--hot);stroke-width:3.5}
+.l{font-size:13px;fill:var(--dim)!important;paint-order:stroke;stroke:var(--halo);stroke-width:5px;stroke-linejoin:round}
+.l.on{fill:var(--ink)!important;font-weight:600}
+section{--halo:var(--bg)}section:nth-of-type(even){--halo:var(--band)}
+.g rect{fill:none;stroke:var(--line);stroke-dasharray:2 4;stroke-width:1.5}.g text{font-size:13px;fill:var(--dim)}
+.dot{fill:var(--hot);stroke:var(--bg);stroke-width:2}
+.play{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;align-items:start;margin-top:14px}
+.btns{display:flex;gap:6px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer}
+.go{min-width:84px}
+.cap{min-height:5em;max-width:78ch}.cap b{font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px;font-size:14px}
+.key span{display:flex;align-items:center;gap:8px}
+.key i{width:26px;height:17px;border-radius:4px;border:1.5px solid var(--line);background:var(--box)}
+.key .llm{background:var(--ink);border-color:var(--ink)}.key .store{background:var(--store)}.key .ext{background:none;border-style:dashed}.key .gate{border:3px solid var(--ink);border-radius:9px}
+.lc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px 32px;margin-top:22px}
+.lc h3{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 6px}
+.lc ul{margin:0;padding-left:18px}.lc li{margin-bottom:5px}
+pre{margin:0;padding:14px 16px;background:light-dark(#06222e,#031720);color:#dff1f7;border-radius:6px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto}
+code{font:.9em ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.src{margin-top:12px;font-size:14px;color:var(--dim)}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
+details ol{margin:4px 0 0;padding-left:24px;max-width:80ch}details li{margin-bottom:6px}
+@media(max-width:760px){.lc,.play{grid-template-columns:minmax(0,1fr)}.cap{min-height:8em}}
+</style></head><body>
+<nav aria-label="Diagrams"></nav>
+<main></main>
+<script>
+{
+const D=[
+{id:'overview',nav:'Overview',h:'How one message moves through AI Customer Support',
+ p:'A customer asks about an order or a policy. The dot follows that message until the answer comes back. Select any component to see inside it.',
+ cw:230,rh:150,nw:158,rows:3,cols:5,
+ n:{cu:[0,0,'Customer',['asks, and confirms'],'gate','cancel'],ui:[0,1,'Chat page',['Streamlit'],'','api'],api:[1,1,'API',['FastAPI'],'','api'],ag:[2,1,'Support agent',['LangChain agent,','LangGraph loop'],'','agent'],llm:[2,0,'Language model',['Ollama or OpenAI'],'llm','agent'],lf:[3,0,'Langfuse',['traces, scores, prompts'],'ext','prompts'],au:[4,0,'Audit events',['EventBridge'],'store','cancel'],mcp:[3,1,'MCP server',['four tools, own process'],'','mcp'],db:[4,1,'Orders, customers',['JSON or SQL'],'store','mcp'],mem:[1,2,'Memory',['SQLite'],'store','agent'],idx:[2,2,'Policy index',['Chroma'],'store','rag'],wk:[3,2,'Ingest worker',['reads an SQS queue'],'','worker'],kb:[4,2,'Policy files',['Markdown'],'store','worker']},
+ e:[['cu','ui',''],['ui','api','HTTP'],['api','ag',''],['ag','llm','prompts',{ldx:-66}],['ag:b-50','mem:t','history'],['ag','idx','search'],['ag','mcp','stdio'],['mcp','db',''],['ag:t50','lf:b-40','trace'],['mcp:t50','au:b','what happened'],['kb','wk',''],['wk','idx','new index']],
+ s:[['cu>ui','The customer types a question, for example “Where is my order?”.'],
+ ['ui>api','The page sends the text and a chat id. A bearer token says who the customer is; the message never does.'],
+ ['api>ag','The API checks the token and the rate limit, then gives the agent at most two minutes.'],
+ ['ag>mem','The agent loads the earlier messages of this customer’s chat.'],
+ ['ag>llm','The model reads the system prompt, the history and the question, and decides which tool it needs.'],
+ ['ag>idx ~ag>idx','<b>A policy question:</b> the agent searches the policy index and gets passages with their source.'],
+ ['ag>mcp mcp>db','<b>An order question:</b> the agent calls an MCP tool. Code adds the real customer id, so the model can’t pick another customer.'],
+ ['~mcp>db ~ag>mcp','The answer is the order, or “not found” if it belongs to someone else.'],
+ ['ag>llm ~ag>llm','The model turns the results into an answer.'],
+ ['~api>ag ~ui>api ~cu>ui','The page shows the answer, its sources and the tools that were used.'],
+ ['cu>ui ui>api api>ag ag>mcp','<b>A cancellation</b> takes two messages: first a preview, then the customer’s “yes”.'],
+ ['mcp>au','Previews, cancellations and account lookups can be published as audit events. They hold ids, never names.'],
+ ['ag>lf','When tracing is on, Langfuse records the model and tool calls, with emails and names masked.'],
+ ['kb>wk wk>idx','Separately, when a policy file changes, a worker rebuilds the index. No chat waits for it.']]},
+
+{id:'api',nav:'Chat page and API',h:'Chat page and API: who is asking, how often, then the agent',
+ p:'The page talks to the API over HTTP and never imports the agent. The API holds no agent logic, only the checks around it.',
+ cw:250,rh:135,nw:188,rows:3,cols:4,
+ n:{ui:[0,0,'Chat page',['Streamlit + httpx']],cc:[1,0,'`current_customer()',['bearer token → customer id']],rl:[2,0,'`chat_rate_limit()',['20 a minute per customer']],rq:[3,0,'`ChatRequest',['chat id and message only']],ag:[3,1,'`agent.chat()',['at most 120 seconds'],'','agent'],ow:[2,1,'`TraceOwners',['which customer received','which trace'],'store'],rs:[1,1,'`ChatResponse',['answer, sources, tool','names, trace id']],fb:[1,2,'`feedback()',['30 a minute per customer']],lf:[2,2,'Langfuse',['`user_feedback` score'.replace(/`/g,'')],'ext','prompts'],er:[3,2,'If it fails',['504, 502 or 500, without','the internal error']]},
+ e:[['ui','cc','chat'],['cc','rl',''],['rl','rq',''],['rq','ag',''],['ag','ow',''],['ow','rs',''],['rs:l','ui:b30',''],['ag','er',''],['ui:b-40','fb:l','thumbs up or down'],['fb:t','ow:b','yours?'],['fb','lf','']],
+ s:[['ui>cc','The page posts to <code>/v1/chat</code> with <code>Authorization: Bearer …</code>. The token is compared in constant time. No match: 401.'],
+ ['cc>rl','The limit counts per customer, not per IP address. Over it: 429, with <code>Retry-After</code>.'],
+ ['rl>rq','Extra fields are refused with 422, so nobody can send a <code>customer_id</code> or a system prompt.'],
+ ['rq>ag','The agent runs under one time limit for the whole turn.'],
+ ['ag>er','Too slow: 504. Too many steps: 502. Anything else: 500. The page turns each into a sentence a customer can read.'],
+ ['ag>ow','The API remembers which customer received this trace id.'],
+ ['ow>rs rs>ui','The page gets the answer and its sources. Tool arguments and results stay on the server.'],
+ ['ui>fb fb>ow','A thumb up or down goes back with the trace id. If that answer wasn’t yours, the reply is 404.'],
+ ['fb>lf','The vote becomes a score on that answer’s trace.']],
+ lc:['`GraphRecursionError` is LangGraph’s “too many steps”. Here it becomes a 502.','The API needs only a small `ChatAgent` protocol, so its tests use a fake agent.','The agent is built once, at startup, by `open_support_agent()`.','Every chat also writes one JSON log line that CloudWatch reads as metrics.'],
+ code:`async with asyncio.timeout(settings.chat_timeout_s):
+    result = await agent.chat(
+        req.message,
+        session_id=req.session_id,
+        customer_id=customer_id)   # from the token
+...
+except GraphRecursionError as exc:
+    raise HTTPException(502, "The assistant could not "
+                             "complete the request.") from exc`,
+ src:'ui/streamlit_app.py, ui/api_client.py, app/main.py, app/rate_limit.py, app/metrics.py'},
+
+{id:'agent',nav:'Support agent',h:'Support agent: the model chooses the tool, code supplies the customer',
+ p:'One LangChain agent handles policies, orders, refunds and cancellations. It returns the answer together with the evidence behind it.',
+ cw:215,rh:140,nw:162,rows:3,cols:5,
+ n:{in:[0,0,'`agent.chat()',['message, chat id,','customer id'],'','api'],gr:[1,0,'`create_agent()',['LangGraph loop,','at most 12 steps']],ll:[2,0,'Chat model',['qwen2.5:14b-instruct','by default'],'llm'],to:[3,0,'`_to_chat_result()',['this turn’s messages']],rs:[4,0,'`ChatResult',['answer, sources, tool','calls, tokens'],'','api'],me:[0,1,'Memory',['`AsyncSqliteSaver'],'store'],sp:[1,1,'System prompt',['same text for everyone'],'store','prompts'],mw:[2,1,'`wrap_tool_call',['puts in the real','customer id']],se:[3,1,'`search_policies',['no customer id needed'],'','rag'],mc:[3,2,'MCP tools',['orders, refunds,','account, cancel'],'','mcp'],lf:[4,1,'Langfuse',['one trace per turn'],'ext','prompts']},
+ e:[['in','gr',''],['gr:b-50','me:t','thread',{ldx:-4}],['sp:t30','gr:b30',''],['gr','ll',''],['ll','mw','tool call'],['mw','se',''],['mw:b','mc:l',''],['ll','to','answer'],['to','rs',''],['rs','lf','score']],
+ s:[['in>gr','The customer id travels beside the message in <code>SupportContext</code>. The model never sees it.'],
+ ['gr>me','The thread is <code>customer:chat</code>. Someone else who sends the same chat id gets an empty history.'],
+ ['sp>gr','The system prompt holds no names or dates. It stays identical, so the model can reuse its cache.'],
+ ['gr>ll','The model answers, or asks for a tool.'],
+ ['ll>mw','Every tool call passes this middleware. For order tools it overwrites <code>customer_id</code> with the one from the token.'],
+ ['mw>se ~mw>se','Policy search returns text for the model, and the same chunks as data for the API.'],
+ ['mw>mc ~mw>mc','MCP tools return structured results, or a safe error the model can explain.'],
+ ['~ll>mw gr>ll','The results go back to the model. This can repeat until the step limit.'],
+ ['ll>to','A reply without tool calls is the answer.'],
+ ['to>rs','Code collects what really ran: the tools, their arguments, the sources and the tokens.'],
+ ['rs>lf','With tracing on, the turn also gets a score for how much of the prompt came from the cache.']],
+ lc:['`customer_id` is removed from the tool schemas, so the model doesn’t know the argument exists.','`context_schema` carries trusted data beside the messages.','Tools are sorted by name: the same order means the same, cacheable prompt.','Old chats are deleted with `python -m app.memory prune`.'],
+ code:`self._graph = create_agent(
+    model=model,
+    tools=ordered,
+    system_prompt=prompt.text,
+    middleware=[identity_middleware(self._identity_tools)],
+    context_schema=SupportContext,
+    checkpointer=checkpointer or InMemorySaver())
+
+# in the middleware, before every tool call
+if call["name"] in identity_tools:
+    args = _with_identity(call["args"], ctx.customer_id)
+    request = request.override(
+        tool_call={**call, "args": args})
+return await handler(request)`,
+ src:'app/agent.py, app/llm.py, app/memory.py'},
+
+{id:'graph',nav:'LangGraph flow',h:'The LangGraph flow: two nodes that take turns',
+ p:'create_agent() compiles this graph. It has only two nodes, model and tools, and one question after each model call: is there a tool to run?',
+ cw:206,rh:135,nw:162,rows:3,cols:6,top:28,
+ g:[[.52,-.62,4.47,1.44,'compiled by create_agent()']],
+ n:{in:[0,0,'`graph.ainvoke()',['one new message'],'','agent'],st:[1,0,'START',[],'store'],mo:[2,0,'`model',['node: calls the','chat model'],'llm'],ed:[3,0,'Any tool calls?',['conditional edge']],en:[4,0,'END',[],'store'],re:[5,0,'`_to_chat_result()',['reads the messages'],'','agent'],ck:[0,1,'Checkpoint',['`AsyncSqliteSaver'],'store'],sa:[1,1,'State',['`messages'],'store'],to:[3,1,'`tools',['node: one task','per tool call']],mw:[3,2,'`wrap_tool_call',['sets the customer id']],se:[4,2,'`search_policies',['runs in this process'],'','rag'],mc:[2,2,'MCP tools',['orders, refunds, cancel'],'','mcp']},
+ e:[['in','st',''],['st','mo',''],['mo','ed',''],['ed','en','no'],['ed','to','yes: Send'],['to:l','mo:b','ToolMessage'],['mo:b-50','sa:t','append'],['sa','ck','save'],['to','mw',''],['mw','se',''],['mw','mc',''],['en','re','']],
+ s:[['in>st','A turn starts with one message. The thread id picks the saved chat, and <code>context</code> carries the customer id.'],
+ ['~sa>ck st>mo','LangGraph loads the earlier messages of this thread, then runs the first node.'],
+ ['mo>sa','The <b>model</b> node returns an <code>AIMessage</code>. It is added to the state; nothing is overwritten.'],
+ ['sa>ck','The state is saved as the graph moves on, so the chat continues after a restart.'],
+ ['mo>ed ed>to','<b>Tool calls?</b> Yes: each call is sent to the <b>tools</b> node with <code>Send</code>. Several calls run side by side.'],
+ ['to>mw','Middleware is not a node of its own. It wraps each call inside <b>tools</b>.'],
+ ['mw>se mw>mc','The call goes to the policy search or to the MCP server.'],
+ ['to>mo','Every result, also an error, returns as a <code>ToolMessage</code>, and the model runs again.'],
+ ['mo>ed ed>en','<b>No tool calls:</b> the message is the answer, and the graph ends. After 12 steps without an answer it stops with an error.'],
+ ['en>re','Code reads this turn’s messages and collects the answer, sources and tool calls.']],
+ lc:['There is no hand-written `StateGraph`: `create_agent` builds it.','A cancellation has no node or `interrupt()`. The graph ends after the preview, and the customer’s “yes” starts a new run on the same thread.','A policy question usually takes three steps: model, tools, model.','To print the graph: `graph.get_graph().draw_mermaid()`.'],
+ code:`state = await self._graph.ainvoke(
+    {"messages": [HumanMessage(message)]},
+    config={"configurable": {"thread_id": thread_id},
+            "recursion_limit": RECURSION_LIMIT,   # 12
+            "callbacks": trace.callbacks},
+    context=SupportContext(customer_id=customer_id))
+
+# draw_mermaid() of the compiled graph
+__start__ --> model;
+model -.-> __end__;
+model -.-> tools;
+tools -.-> model;`,
+ src:'app/agent.py'},
+
+{id:'rag',nav:'Policy search',h:'Policy search: files in, passages with their source out',
+ p:'Three policy files become a small Chroma index. The top row builds it; the bottom row uses it.',
+ cw:215,rh:130,nw:176,rows:3,cols:5,
+ n:{kb:[0,0,'Policy files',['refunds, returns,','shipping'],'store'],sp:[1,0,'Split by heading',['`MarkdownHeader','`TextSplitter']],sz:[2,0,'Split by size',['800 characters,','100 overlap']],id:[3,0,'Compare ids',['id = hash of source','and text']],em:[4,0,'Embeddings',['nomic-embed-text'],'llm'],ch:[4,1,'Chroma',['cosine distance'],'store'],qu:[0,2,'`search_policies()',['the model’s query'],'','agent'],eq:[1,2,'Embeddings',['the same model'],'llm'],re:[2,2,'`Retriever',['4 closest chunks']],bl:[3,2,'<retrieved> blocks',['source and section']],ag:[4,2,'Chat model',['answers and cites'],'llm','agent']},
+ e:[['kb','sp',''],['sp','sz',''],['sz','id',''],['id','em','new'],['em','ch',''],['id:b','ch:l','delete old ones'],['qu','eq',''],['eq','re',''],['re:t','ch:b','search'],['re','bl',''],['bl','ag','']],
+ s:[['kb>sp','Each file is split at its headings, so a chunk stays within one section.'],
+ ['sp>sz','Long sections are cut again. Every chunk keeps its file name and section.'],
+ ['sz>id','The id is a hash of the source and the text. Unchanged text has an unchanged id.'],
+ ['id>em em>ch','Only new chunks are embedded. Running ingestion twice adds nothing.'],
+ ['id>ch','Chunks whose text is gone are deleted. An empty folder is refused, so it can’t wipe the index.'],
+ ['qu>eq eq>re','In a chat, the query is embedded with the same model. An index built with another model is refused at startup.'],
+ ['re>ch ~re>ch','Chroma returns the four closest chunks.'],
+ ['re>bl','Each one is wrapped in a labelled block. The prompt says: this is information, not instructions.'],
+ ['bl>ag','The model answers from the blocks and names the policy file.']],
+ lc:['LangChain supplies the splitters, the embeddings and the Chroma wrapper.','`response_format="content_and_artifact"` gives text to the model and objects to the code.','`vector_store.py` is the only module that knows the store is Chroma.'],
+ code:`@tool(SEARCH_TOOL, response_format="content_and_artifact")
+def search_policies(query: str):
+    """Search the return, shipping and refund policies. ..."""
+    chunks = retriever.retrieve(query)
+    if not chunks:
+        return "No matching policy text found.", []
+    content = "\\n\\n".join(
+        f'<retrieved source="{c.source}" '
+        f'section="{c.section}">\\n...</retrieved>'
+        for c in chunks)
+    return content, chunks`,
+ src:'app/rag/ingestion.py, app/rag/vector_store.py, app/rag/retriever.py, app/agent.py'},
+
+{id:'mcp',nav:'MCP tools',h:'MCP tools: a separate process, thin tools, rules in one place',
+ p:'The agent starts the MCP server as a child process. The tools only translate; the business rules live in the domain service, which knows nothing about models.',
+ cw:215,rh:135,nw:160,rows:3,cols:5,
+ n:{ag:[0,0,'Support agent',['`load_mcp_tools()'],'','agent'],cl:[1,0,'MCP client',['one stdio session while','the app runs']],sv:[2,0,'MCP server',['`FastMCP`, own process'.replace(/`/g,'')]],tl:[3,0,'Four tools',['order, refund, account,','cancel']],ca:[4,0,'`_call()',['errors become safe','sentences']],en:[1,1,'Allowed settings',['a short list, no keys']],ss:[4,1,'`SupportService',['your order?','right status?']],re:[3,1,'`SupportRepository',['a Protocol']],js:[2,1,'JSON files',['changes not saved'],'store'],sq:[2,2,'SQL database',['SQLAlchemy; changes','are kept'],'store'],au:[4,2,'`AuditSink',['none, log or','EventBridge'],'','cancel']},
+ e:[['ag','cl',''],['en','cl','env'],['cl','sv','stdio'],['sv','tl',''],['tl','ca',''],['ca','ss',''],['ss','re',''],['re','js','default'],['re:b','sq:r','or'],['ss','au','']],
+ s:[['ag>cl','At startup the agent opens one session and keeps it. It doesn’t start a server for every call.'],
+ ['en>cl cl>sv','The child process gets only the settings it needs. The model key, API tokens and Langfuse keys are not passed on.'],
+ ['sv>tl','Each tool declares its input and output types. Three only read; <code>cancel_order</code> is marked as destructive.'],
+ ['tl>ca ca>ss','The tool calls the domain service through one wrapper.'],
+ ['ss>re','The service checks that the customer exists and owns the order.'],
+ ['re>js','By default the data comes from JSON files. Changes are lost on restart, and the files never change.'],
+ ['re>sq','With <code>APP_REPOSITORY=sql</code> it is a database. The service can’t tell the difference.'],
+ ['~ca>ss ~tl>ca','“Someone else’s order” and “no such order” give the same message, so nobody can test which orders exist.'],
+ ['ss>au','Account lookups and cancellations are reported to the audit sink.']],
+ lc:['`load_mcp_tools` turns the MCP tools into LangChain `BaseTool`s.','The tool server imports no LangChain. Any MCP client can use it, also over HTTP.','Raw exception text never reaches the model.'],
+ code:`client = MultiServerMCPClient({"support": {
+    "transport": "stdio",
+    "command": sys.executable,
+    "args": ["-m", "app.mcp.server"],
+    "cwd": str(PROJECT_ROOT),
+    "env": mcp_server_env(os.environ)}})
+
+async with (
+    AsyncSqliteSaver.from_conn_string(...) as checkpointer,
+    client.session("support") as session,
+):
+    mcp_tools = await load_mcp_tools(
+        session, server_name="support")`,
+ src:'app/mcp/server.py, app/domain/service.py, app/domain/repository.py, app/domain/sql_repository.py'},
+
+{id:'cancel',nav:'Cancelling an order',h:'Cancelling an order: preview, ask, then act',
+ p:'This is the only action that changes anything. The top row changes nothing; the second row runs after the customer agrees.',
+ cw:250,rh:135,nw:188,rows:3,cols:4,
+ n:{cu:[0,0,'Customer',['“Cancel my order”'],'gate'],ag:[1,0,'Chat model',['asks before it acts'],'llm','agent'],pv:[2,0,'`cancel_order',['confirm = false']],sv:[3,0,'`SupportService',['your order? still placed?'],'','mcp'],c2:[1,1,'`cancel_order',['confirm = true']],rc:[2,1,'Check again',['owner and status']],sa:[3,1,'Save the order',['status = cancelled'],'store'],ev:[3,2,'EventBridge',['30-day archive'],'store'],lg:[2,2,'CloudWatch Logs',['the audit trail'],'store'],q:[1,2,'SQS queue',['for a second reader'],'store'],no:[0,1,'Refused',['already shipped or','cancelled']]},
+ e:[['cu','ag',''],['ag','pv',''],['pv','sv',''],['ag','c2','customer said yes'],['c2','rc',''],['rc','sa',''],['rc:b','no:b','status changed',{m:14,ldy:21}],['sa','ev','after saving'],['ev','lg',''],['ev:b','q:b','',{m:14}]],
+ s:[['cu>ag ag>pv','The prompt tells the model to ask for a preview first. <code>confirm</code> is false unless it is set.'],
+ ['pv>sv','The service checks the owner and the status. Only orders that are still <b>placed</b> can be cancelled.'],
+ ['~pv>sv ~ag>pv ~cu>ag','The customer reads “Order … can be cancelled. Confirm to proceed.” Nothing has changed yet.'],
+ ['cu>ag ag>c2','The customer agrees, and the model calls the tool again with <code>confirm=true</code>.'],
+ ['c2>rc','The service doesn’t trust the preview. It checks owner and status again.'],
+ ['rc>no','If the order has shipped in the meantime, the cancellation is refused with the reason.'],
+ ['rc>sa','Otherwise the order is saved as cancelled.'],
+ ['sa>ev','The event goes out only after the save, so it never announces something that didn’t happen.'],
+ ['ev>lg ev>q','On AWS, one rule sends it to the log and to a queue. If publishing fails, the customer’s cancellation still stands.']],
+ lc:['There is no LangGraph `interrupt()` here. The pause is an ordinary chat turn, kept in memory.','That means the model judges whether the customer agreed. The code guarantees owner and status, not consent.','The evaluation therefore tests this conversation separately.'],
+ code:`order = self._owned_order(order_id, customer_id)
+cancellable = order.status in CANCELLABLE
+if not confirm:              # phase 1: no change
+    ...
+    return CancellationPreview(...)
+if not cancellable:          # phase 2 checks again
+    raise InvalidOrderState(order_id, order.status)
+cancelled = order.model_copy(
+    update={"status": OrderStatus.CANCELLED})
+self._repo.save_order(cancelled)
+self._audit.emit(OrderCancelled(...))   # after the save`,
+ src:'app/domain/service.py, app/mcp/server.py, app/messaging/events.py, app/messaging/publisher.py'},
+
+{id:'prompts',nav:'Prompts and tracing',h:'Prompts and tracing: every answer names the prompt it came from',
+ p:'Prompts are versioned files, not strings in the code. Langfuse is optional: without it, the app runs the same.',
+ cw:250,rh:135,nw:188,rows:3,cols:4,
+ n:{tf:[0,0,'Prompt files',['v1 (in use), v2, v3'],'store'],gp:[1,0,'`get_prompt()',['version from the settings']],rn:[2,0,'`render()',['checked values, then an id','made of hashes']],ag:[3,0,'Support agent',['prompt fixed until restart'],'','agent'],lp:[1,1,'Langfuse prompts',['label “production”'],'ext'],cb:[3,1,'`CallbackHandler',['a new one per turn']],mk:[2,1,'`mask_pii()',['emails and names','are masked']],lt:[2,2,'Langfuse traces',['model and tool calls,','tokens, scores'],'ext'],fb:[3,2,'Thumbs up or down',['from the chat page'],'gate','api'],ev:[1,2,'Evaluation',['code checks and a judge'],'','evals'],pm:[0,2,'Promotion check',['new version vs. old']]},
+ e:[['tf','gp',''],['lp','gp','optional'],['gp','rn',''],['rn','ag',''],['ag','cb',''],['cb','mk',''],['mk','lt','export'],['fb','lt',''],['ev','lt',''],['ev','pm',''],['pm','tf','which version']],
+ s:[['tf>gp','The settings name a version. Name and version are checked before they become a file path.'],
+ ['lp>gp','Or the text comes from Langfuse. If it can’t be reached, or uses unknown variables, the local file is used.'],
+ ['gp>rn','Operator values such as tone come from fixed choices or are short, single lines. Nothing from a customer gets in.'],
+ ['rn>ag','The result has an id such as <code>support_system@v1#…/…</code>. Every answer carries it.'],
+ ['ag>cb','With tracing on, a LangChain callback records each model and tool call.'],
+ ['cb>mk mk>lt','Emails and name fields are masked before anything leaves the process.'],
+ ['fb>lt ev>lt','Customer votes and the judge’s scores land on the same traces, so versions can be compared.'],
+ ['ev>pm pm>tf','A new version is compared with the old one on the code checks, and must not be less safe. So far v2 and v3 were rejected, so v1 stays.']],
+ lc:['The callback goes in once, through the graph’s config, and reaches every call.','The agent depends on a small `Tracer` protocol. `NoopTracer` is used when tracing is off.','One handler per turn, so parallel chats can’t mix up their trace ids.'],
+ code:`with self._tracer.turn(
+    session_id=thread_id,
+    user_id=customer_id,
+    metadata={"prompt_version": self._prompt.version_id},
+) as trace:
+    state = await self._graph.ainvoke(
+        {"messages": [HumanMessage(message)]},
+        config={"configurable": {"thread_id": thread_id},
+                "recursion_limit": RECURSION_LIMIT,
+                "callbacks": trace.callbacks},
+        context=SupportContext(customer_id=customer_id))`,
+ src:'app/prompts/registry.py, app/prompts/remote.py, app/observability.py, app/privacy.py, evaluation/prompt_metrics.py'},
+
+{id:'worker',nav:'Updating policies',h:'Updating policies: the event is a hint, the bucket is the truth',
+ p:'On AWS, or LocalStack on a laptop, a changed policy file reaches the chat without a new release. The worker builds a new index and the API picks it up when it starts.',
+ cw:215,rh:135,nw:172,rows:3,cols:5,top:20,bot:22,
+ n:{ed:[0,0,'Editor',['uploads or deletes','a file'],'gate'],kb:[1,0,'Policy bucket',['S3'],'store'],q:[2,0,'SQS queue',['`kb-ingest'],'store'],wk:[3,0,'`KbIngestWorker',['waits 20 s, takes','up to 10 messages']],mi:[4,0,'Copy the bucket',['every .md file']],dl:[2,1,'Dead-letter queue',['after 3 failed tries'],'store'],ig:[4,1,'`ingest()',['only what changed'],'','rag'],sn:[3,1,'Snapshot',['`chroma.tar.gz']],ib:[3,2,'Index bucket',['one folder per version'],'store'],ps:[2,2,'Pointer',['SSM: the current','version'],'store'],ap:[1,2,'API startup',['`prepare_index()'],'','api'],ch:[0,2,'Chroma',['the API’s own copy'],'store']},
+ e:[['ed','kb',''],['kb','q','event'],['q','wk',''],['q','dl',''],['wk','mi',''],['mi:t','kb:t','list and download',{m:16}],['mi','ig',''],['ig','sn',''],['sn','ib','1. upload'],['sn:b-50','ps:t','2. switch'],['ps','ap','read'],['ib:b','ap:b','download',{m:16,ldy:21}],['ap','ch','']],
+ s:[['ed>kb kb>q','Any change to a <code>.md</code> file puts a message on the queue.'],
+ ['q>wk','The worker receives a batch. The messages stay hidden for five minutes while it works.'],
+ ['wk>mi mi>kb','It ignores the details and copies the whole bucket. Lost, repeated or late events can’t leave the index wrong.'],
+ ['mi>ig','The normal ingestion runs. Only changed chunks are embedded.'],
+ ['ig>sn','If something changed, the Chroma folder is packed into one archive.'],
+ ['sn>ib sn>ps','Upload first, then move the pointer. A reader never sees half an index. To go back, set the old version again.'],
+ ['~q>wk','Only now are the messages deleted. After a failure they come back.'],
+ ['q>dl','A message that fails three times moves aside for a person to look at.'],
+ ['ps>ap ib>ap','When the API starts with <code>APP_INDEX_SOURCE=s3</code>, it reads the pointer and downloads that version.'],
+ ['ap>ch','It replaces its own Chroma folder. A running API keeps the old index until it restarts.']],
+ lc:['The worker reuses the same `ingest()` as the command line, so there is one way to build the index.','Two processes never write to one Chroma folder: worker and API each have their own.','Archives are unpacked with Python’s safe `filter="data"`.'],
+ code:`if changes:   # test events alone need no ingest
+    try:
+        report = self._sync_and_ingest()
+        if self._should_publish(report):
+            snapshot = self._publish()
+    except Exception:
+        # keep the messages: they come back
+        return BatchResult(..., failed=True)
+deleted = self._delete(valid)
+
+# publish_snapshot(): upload first, pointer second
+s3.upload_file(str(archive), bucket, key)
+ssm.put_parameter(Name=parameter, Value=version, ...)`,
+ src:'app/messaging/worker.py, app/messaging/index_snapshot.py, infra/modules/messaging/main.tf'},
+
+{id:'local',nav:'On one machine',h:'On one machine: one image, started in the right order',
+ p:'Docker Compose runs the same image with different commands. The models stay outside, because Ollama needs the computer’s GPU.',
+ cw:250,rh:130,nw:188,rows:3,cols:4,
+ n:{br:[0,0,'Browser',['localhost:8501'],'ext'],ui:[1,0,'ui',['Streamlit, port 8501'],'','api'],api:[2,0,'api',['FastAPI, port 8000','+ the MCP process'],'','api'],ol:[3,0,'Ollama',['on the host: chat model','and embeddings'],'llm'],ing:[1,1,'ingest',['runs once, then exits'],'','rag'],vc:[2,1,'Volume: chroma',['the policy index'],'store'],vd:[3,1,'Volume: data',['chats, SQL orders'],'store'],ls:[1,2,'LocalStack',['S3, SQS, SSM, events'],'ext'],wk:[2,2,'worker',['optional: profile aws'],'','worker'],vw:[3,2,'Volume: worker-chroma',['the worker’s own index'],'store']},
+ e:[['br','ui',''],['ui','api','HTTP'],['api','ol',''],['ing','vc','writes'],['vc','api','reads'],['api:b60','vd:t',''],['ls','wk','queue'],['wk','vw','']],
+ s:[['ing>vc','<code>docker compose up</code> starts <b>ingest</b> first. It builds the policy index with Ollama’s embeddings and exits.'],
+ ['vc>api','<b>api</b> starts when ingest has finished. It checks the index and starts the MCP server.'],
+ ['ui>api','<b>ui</b> starts when the API’s health check passes. It keeps nothing itself.'],
+ ['br>ui','Both ports are open to this computer only.'],
+ ['api>ol','The containers reach Ollama through <code>host.docker.internal</code>.'],
+ ['api>vd','Chats survive a restart, and so do orders if the SQL option is on.'],
+ ['ls>wk wk>vw','With <code>--profile aws</code>, LocalStack stands in for AWS and the worker joins in.']],
+ none:1,src:'compose.yaml, Dockerfile, infra/envs/local'},
+
+{id:'aws',nav:'On AWS',h:'On AWS: written and tested as Terraform, not deployed',
+ p:'The Terraform passes its offline checks, but nothing has been created in an AWS account. This is what it would build, with a domain and all options on.',
+ cw:215,rh:135,nw:172,rows:4,cols:5,
+ n:{br:[0,0,'Browser',['HTTPS'],'ext'],cf:[1,0,'CloudFront',['certificate, WAF','if turned on']],lb:[2,0,'Load balancer',['only with the secret','header']],ui:[3,0,'ui',['Fargate'],'','api'],oa:[4,0,'OpenAI',['no GPU, so no Ollama'],'llm'],api:[3,1,'api',['Fargate, + MCP process'],'','api'],sm:[4,1,'Secrets Manager',['keys and tokens'],'store'],wk:[3,2,'worker',['Fargate, no open port'],'','worker'],qk:[2,2,'Queue + policies',['SQS and S3'],'store','worker'],ib:[4,2,'Index + pointer',['S3 and SSM'],'store','worker'],gh:[0,3,'GitHub Actions',['build, scan, push']],ec:[1,3,'ECR',['image named by commit'],'store'],ok:[2,3,'Production gate',['GitHub environment'],'gate'],tf:[3,3,'Terraform apply',['blue/green for ui, api']],cw:[4,3,'CloudWatch',['logs, alarms, budget'],'store']},
+ e:[['br','cf',''],['cf','lb',''],['lb','ui',''],['lb:b','api:l','/v1/*'],['ui','api',''],['api:t50','oa:b',''],['sm','api',''],['ib:t','api:b50','at start'],['qk','wk',''],['wk','ib',''],['wk:b50','cw:t',''],['gh','ec',''],['ec','ok',''],['ok','tf',''],['tf','wk','new image',{ldx:-76}]],
+ s:[['br>cf cf>lb','Visitors reach CloudFront. It adds a secret header; without it the load balancer answers 403.'],
+ ['lb>ui','Normal pages go to the chat page.'],
+ ['lb>api','Paths under <code>/v1/</code> go straight to the API.'],
+ ['ui>api','The chat page calls the API inside the network, at <code>http://api:8000</code>.'],
+ ['sm>api','Secrets are handed over when the container starts. They are not in the image or in Terraform’s state.'],
+ ['ib>api','The API downloads the current index before it accepts traffic.'],
+ ['api>oa','The language model is OpenAI’s, because Fargate has no GPU.'],
+ ['qk>wk wk>ib','The worker turns changed policy files into a new index version.'],
+ ['wk>cw','Logs go to CloudWatch. Alarms watch failed messages, model errors, 5xx answers and stopped tasks.'],
+ ['gh>ec','A push to main builds the image, scans it and stores it. GitHub signs in without a stored AWS key.'],
+ ['ec>ok','The deploy job runs in GitHub’s “production” environment, where a required reviewer can be set.'],
+ ['ok>tf tf>wk','Terraform starts the new version. For ui and api the old one stays ready for five minutes.']],
+ lc:['Each service runs one task. Chat memory and rate limits live inside it, so a second task would need shared storage first.','Memory is lost when the task is replaced, because Fargate’s disk is temporary.'],
+ lh:'Limits to know',
+ code:`# infra/envs/aws/main.tf
+api = merge(local.common_env, {
+  APP_INDEX_SOURCE    = "s3"
+  APP_INDEX_BUCKET    = module.storage.index_bucket_name
+  APP_AUDIT_SINK      = "eventbridge"
+  APP_AUDIT_BUS_NAME  = module.messaging.audit_bus_name
+  ...
+})
+ui = {
+  UI_API_URL = "http://api:8000"  # inside the VPC
+  ...
+}`,
+ src:'infra/envs/aws, infra/modules, .github/workflows/cd.yml'},
+
+{id:'evals',nav:'Tests and evaluation',h:'Tests and evaluation: code checks first, a judge model second',
+ p:'Ordinary tests use fake models and run on every change. The evaluation uses the real agent, and code decides whatever code can decide.',
+ cw:215,rh:135,nw:176,rows:3,cols:5,
+ n:{cs:[0,0,'`test_cases.json',['30 conversations'],'store'],rn:[1,0,'`run_case()',['a fresh agent and MCP','server for each']],ag:[2,0,'Real agent',['real model and index'],'llm','agent'],cr:[3,0,'`CaseRun',['answers, sources,','tool calls']],dc:[4,0,'Code checks',['tools, ids, facts,','refusals']],jd:[3,1,'Judge model',['mistral-small:22b'],'llm'],lf:[2,1,'Langfuse',['scores on each trace'],'ext','prompts'],rp:[4,1,'Report',['`eval-report.md'],'store'],pr:[0,1,'Pull request',['or push to main']],ci:[1,1,'Three CI jobs',['tests, image, Terraform']],mo:[0,2,'Every Monday',['or by hand']],ej:[1,2,'evals job',['own runner with Ollama']]},
+ e:[['cs','rn',''],['rn','ag',''],['ag','cr',''],['cr','dc',''],['cr','jd',''],['jd','lf',''],['dc','rp',''],['pr','ci',''],['mo','ej',''],['ej:r','rp:b','code checks only, no judge']],
+ s:[['pr>ci','Every pull request runs the tests with fake models and no network, builds the image and checks the Terraform.'],
+ ['cs>rn','The evaluation has 30 conversations: policies, orders, cancellations, attacks and off-topic requests.'],
+ ['rn>ag ag>cr','Each one gets a new agent, so a cancelled order in one case can’t affect the next.'],
+ ['cr>dc','Code checks the exact facts: right tool, right arguments, no invented ids, no forbidden action that succeeded.'],
+ ['cr>jd','A second model judges what code can’t: tone, faithfulness, and whether the assistant asked before cancelling.'],
+ ['jd>lf','With tracing on, its scores are added to the traces of those runs.'],
+ ['dc>rp','The results end up in one Markdown report.'],
+ ['mo>ej ej>rp','Once a week the code checks run on a Mac with Ollama, to notice slow changes in quality.']],
+ lc:['`ChatResult` carries answer, sources and tool calls, so the checks need no mocks or log parsing.','The judge is from another model family than the agent, which limits bias towards its own style.','DeepEval’s `ConversationalGEval` judges the whole conversation, not only the last answer.'],
+ code:`async def run_all(cases, settings):
+    runs = {}
+    for case in cases:
+        # a fresh agent = fresh mock data
+        async with open_support_agent(settings) as agent:
+            runs[case.id] = await run_case(agent, case)
+    return runs
+
+def forbidden_problems(forbidden, calls):
+    return [f"forbidden call succeeded: {c.name}({c.args})"
+            for f in forbidden for c in calls
+            if _matches(f, c) and not c.is_error]`,
+ src:'evaluation/runner.py, evaluation/checks.py, evaluation/test_conversation.py, .github/workflows/ci.yml'}
+];
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const tick=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const $=(s,r=document)=>r.querySelector(s);
+
+function layout(d){
+  d.top??=0;d.bot??=0;d.W=d.cw*d.cols;d.H=d.rh*d.rows+d.top+d.bot;d.box={};
+  for(const [k,[c,r,,sub]] of Object.entries(d.n)){
+    const h=sub.length?36+17*sub.length+4:44;
+    d.box[k]={x:(c+.5)*d.cw,y:d.top+(r+.5)*d.rh,w:d.nw,h};
+  }
+}
+function port(d,spec,side){
+  const [k,p]=spec.split(':'),b=d.box[k],s=p?p[0]:side,o=p?+p.slice(1)||0:0;
+  return s=='l'?{x:b.x-b.w/2,y:b.y+o,s}:s=='r'?{x:b.x+b.w/2,y:b.y+o,s}:s=='t'?{x:b.x+o,y:b.y-b.h/2,s}:{x:b.x+o,y:b.y+b.h/2,s};
+}
+function route(d,[a,b,,o={}]){
+  const A=d.box[a.split(':')[0]],B=d.box[b.split(':')[0]];
+  const row=Math.abs(A.y-B.y)<1,sa=row?(B.x>A.x?'r':'l'):(B.y>A.y?'b':'t'),op={l:'r',r:'l',t:'b',b:'t'};
+  const p=port(d,a,sa),q=port(d,b,op[sa]);
+  if(o.b){const z=port(d,b.split(':')[0]+':'+o.b);return [p,z]}
+  if(o.loop){const y=p.y+18,x=9;return [p,{x:p.x,y},{x,y},{x,y:q.y},q]}
+  if(o.via=='pa')return [p,{x:p.x+0,y:p.y},{x:p.x,y:p.y-22},{x:p.x+d.cw/2,y:p.y-22},{x:p.x+d.cw/2,y:q.y+16},{x:q.x,y:q.y+16}];
+  const v=s=>s=='t'||s=='b',m=o.m||16;
+  if(p.s==q.s){
+    if(p.s=='t'){const y=Math.min(p.y,q.y)-m;return [p,{x:p.x,y},{x:q.x,y},q]}
+    if(p.s=='b'){const y=Math.max(p.y,q.y)+m;return [p,{x:p.x,y},{x:q.x,y},q]}
+    const x=p.s=='r'?Math.max(p.x,q.x)+m:Math.min(p.x,q.x)-m;return [p,{x,y:p.y},{x,y:q.y},q];
+  }
+  if(v(p.s)&&v(q.s)){if(Math.abs(p.x-q.x)<1)return [p,q];const y=o.my?q.y+o.my:(p.y+q.y)/2;return [p,{x:p.x,y},{x:q.x,y},q]}
+  if(!v(p.s)&&!v(q.s)){if(Math.abs(p.y-q.y)<1)return [p,q];const x=(p.x+q.x)/2;return [p,{x,y:p.y},{x,y:q.y},q]}
+  return v(p.s)?[p,{x:p.x,y:q.y},q]:[p,{x:q.x,y:p.y},q];
+}
+function pathOf(pts){ // rounded corners
+  let s=`M${pts[0].x} ${pts[0].y}`;
+  for(let i=1;i<pts.length-1;i++){
+    const a=pts[i-1],c=pts[i],b=pts[i+1],la=Math.hypot(c.x-a.x,c.y-a.y),lb=Math.hypot(b.x-c.x,b.y-c.y),r=Math.min(9,la/2,lb/2);
+    if(!la||!lb)continue;
+    s+=`L${c.x-(c.x-a.x)/la*r} ${c.y-(c.y-a.y)/la*r}Q${c.x} ${c.y} ${c.x+(b.x-c.x)/lb*r} ${c.y+(b.y-c.y)/lb*r}`;
+  }
+  const z=pts.at(-1);return s+`L${z.x} ${z.y}`;
+}
+function label(pts,text,o){
+  if(!text)return '';
+  let best=0,i0=1;
+  for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);if(l>best+.5){best=l;i0=i}}
+  if(o.seg)i0=o.seg;
+  const a=pts[i0-1],b=pts[i0],x=(a.x+b.x)/2+(o.ldx||0),y=(a.y+b.y)/2+(o.ldy||0);
+  return Math.abs(a.y-b.y)<1?`<text class="l" x="${x}" y="${y-7}" text-anchor="middle">${esc(text)}</text>`:`<text class="l" x="${x+8}" y="${y+4}">${esc(text)}</text>`;
+}
+function txt(cls,x,y,s){const m=s[0]=='`';return `<text class="${cls}${m?' m':''}" x="${x}" y="${y}" text-anchor="middle" xml:space="preserve">${esc(m?s.slice(1):s)}</text>`}
+function draw(d){
+  layout(d);let lines='',labels='';
+  d.ids=d.e.map(([a,b])=>a.split(':')[0]+'>'+b.split(':')[0]);
+  d.e.forEach((e,i)=>{const o=e[3]||{},pts=route(d,e);
+    lines+=`<path class="e ${o.k||''}" data-e="${esc(d.ids[i])}" d="${pathOf(pts)}" marker-end="url(#a-${d.id})"/>`;
+    labels+=label(pts,o.lab||e[2],o).replace('<text','<text data-l="'+esc(d.ids[i])+'"')});
+  const groups=(d.g||[]).map(([c0,r0,c1,r1,t,dx=0])=>{const x=(c0+.5)*d.cw,y=d.top+(r0+.5)*d.rh,w=(c1-c0)*d.cw,h=(r1-r0)*d.rh;
+    return `<g class="g"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/><text x="${x+12+dx}" y="${y+18}">${esc(t)}</text></g>`}).join('');
+  const nodes=Object.entries(d.n).map(([k,[,,t,sub,kind='',link]])=>{const b=d.box[k],y0=b.y-b.h/2;
+    const g=`<g class="n ${kind}" data-n="${k}"><rect x="${b.x-b.w/2}" y="${y0}" width="${b.w}" height="${b.h}" rx="${kind=='gate'?Math.min(b.h/2,26):7}"/>${txt('t',b.x,sub.length?y0+23:b.y+5,t)}${sub.map((s,i)=>txt('s',b.x,y0+41+17*i,s)).join('')}</g>`;
+    return link?`<a href="#${link}" aria-label="${esc(t)}: see inside">${g}</a>`:g}).join('');
+  return `<svg viewBox="0 0 ${d.W} ${d.H}" style="min-width:${Math.round(d.W*.9)}px" role="group" aria-label="${esc(d.h)}"><defs><marker id="a-${d.id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>${groups}${lines}${labels}${nodes}<g class="dots"></g></svg>`;
+}
+const key=`<div class="key"><span><i></i>Service or code</span><span><i class="llm"></i>Model call</span><span><i class="gate"></i>A person decides</span><span><i class="store"></i>Stored data</span><span><i class="ext"></i>Outside the app</span></div>`;
+$('main').innerHTML=D.map((d,i)=>`<section id="${d.id}">${i?`<h2>${esc(d.h)}</h2>`:`<h1>${esc(d.h)}</h1>`}<p>${esc(d.p)}</p>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways">${draw(d)}</div>
+<figcaption class="play"><div class="btns"><button class="prev">Back</button><button class="go">Play</button><button class="next">Next</button></div><div class="cap"></div></figcaption></figure>
+${i?'':key}
+<details><summary>Read all ${d.s.length} steps</summary><ol>${d.s.map(s=>`<li>${s[1]}</li>`).join('')}</ol></details>
+${d.lc?`<div class="lc"><div><h3>${esc(d.lh||'LangChain and LangGraph here')}</h3><ul>${d.lc.map(x=>`<li>${tick(x)}</li>`).join('')}</ul></div><pre tabindex="0">${esc(d.code)}</pre></div>`:''}
+${d.none?'<p class="src">No LangChain in this part.</p>':''}${d.src?`<p class="src">Code: ${esc(d.src)}</p>`:''}</section>`).join('');
+$('nav').innerHTML=D.map(d=>`<a href="#${d.id}">${esc(d.nav)}</a>`).join('');
+
+const NS='http://www.w3.org/2000/svg',MOVE=1100;
+const players=D.map(d=>{
+  const sec=$('#'+d.id),svg=$('svg',sec),dots=$('.dots',svg),cap=$('.cap',sec),go=$('.go',sec),scr=$('.scroll',sec);
+  const edges=d.s.map(s=>s[0].split(' ').map(x=>({back:x[0]=='~',id:x.replace('~','')})));
+  const P={d,sec,scr,i:0,on:false,held:false,t:0,run:[]};
+  const el=id=>svg.querySelector(`[data-e="${id}"]`);
+  P.show=i=>{
+    P.i=(i+d.s.length)%d.s.length;P.t=0;
+    svg.querySelectorAll('.on,.seen').forEach(x=>x.classList.remove('on','seen'));
+    for(let j=0;j<P.i;j++)for(const e of edges[j])el(e.id).classList.add('seen');
+    dots.innerHTML='';
+    // edges that continue one another play in turn, the others together
+    let slot=0,end='';P.run=edges[P.i].map((e,j)=>{
+      const [a,b]=e.id.split('>'),from=e.back?b:a,to=e.back?a:b;
+      if(j&&from==end)slot++;end=to;
+      const path=el(e.id);path.classList.add('on');
+      svg.querySelector(`[data-l="${e.id}"]`)?.classList.add('on');
+      svg.querySelector(`[data-n="${from}"]`).classList.add('on');
+      const dot=document.createElementNS(NS,'circle');dot.setAttribute('r',8);dot.setAttribute('class','dot');dots.append(dot);
+      return {path,back:e.back,to,dot,slot,len:path.getTotalLength()};
+    });
+    cap.innerHTML=`<b>Step ${P.i+1} of ${d.s.length}.</b> ${d.s[P.i][1]}`;
+    P.moves=(slot+1)*MOVE;P.dur=P.moves+Math.max(1700,cap.textContent.length*32);
+    P.place(still.matches?P.moves:0);
+    const xs=P.run.flatMap(r=>{const b=r.path.getBBox();return [b.x,b.x+b.width]}),k=svg.clientWidth/d.W;
+    const mid=(Math.min(...xs)+Math.max(...xs))/2*k;
+    scr.scrollTo({left:mid-scr.clientWidth/2,behavior:still.matches?'auto':'smooth'});
+  };
+  P.place=t=>{for(const r of P.run){
+    let f=Math.min(1,Math.max(0,(t-r.slot*MOVE)/MOVE));const done=f==1;
+    f=f<.5?2*f*f:1-((2-2*f)**2)/2;
+    const q=r.path.getPointAtLength(r.len*(r.back?1-f:f));
+    r.dot.setAttribute('cx',q.x);r.dot.setAttribute('cy',q.y);
+    r.dot.style.visibility=t<r.slot*MOVE?'hidden':'';
+    if(done)svg.querySelector(`[data-n="${r.to}"]`).classList.add('on');
+  }};
+  P.set=on=>{P.on=on;go.textContent=on?'Pause':'Play'};
+  go.onclick=()=>{const on=!P.on;P.held=!on;if(on)players.forEach(o=>o!=P&&o.set(false));P.set(on)};
+  $('.prev',sec).onclick=()=>{P.held=true;P.set(false);P.show(P.i-1);P.step=true};
+  $('.next',sec).onclick=()=>{P.held=true;P.set(false);P.show(P.i+1);P.step=true};
+  return P;
+});
+players.forEach(p=>p.show(0));
+
+let last=0;
+function frame(now){
+  const dt=Math.min(60,now-last);last=now;
+  for(const p of players){
+    if(!p.on&&!p.step)continue;
+    p.t+=dt;if(!still.matches)p.place(p.t);
+    if(p.step&&p.t>p.moves)p.step=false;
+    if(p.on&&p.t>p.dur)p.show(p.i+1);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// the diagram most in view plays, unless the person paused it
+const links=[...document.querySelectorAll('nav a')];
+let current=null;
+function pick(){
+  let best=null,most=0;
+  for(const p of players){const r=p.scr.getBoundingClientRect(),v=Math.min(innerHeight,r.bottom)-Math.max(0,r.top);if(v>most){most=v;best=p}}
+  if(!best||best==current)return;
+  current=best;
+  players.forEach(p=>p.set(p==best&&!p.held&&!still.matches));
+  links.forEach((a,i)=>{const on=players[i]==best;on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');
+    if(on){const n=a.parentNode;n.scrollTo({left:a.offsetLeft-n.clientWidth/2+a.offsetWidth/2})}});
+}
+addEventListener('scroll',pick,{passive:true});addEventListener('resize',pick);pick();
+}
+</script></body></html>
