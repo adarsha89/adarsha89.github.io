@@ -1,5 +1,5 @@
 # My Resume website
-With my updated resume — live at https://adarsha89.github.io
+With my updated resume — live at https://adarshashetty.com
 
 ## Customising
 - **Photo:** add `assets/img/profile.jpg` (square, ≥600×600). Initials show until then.
